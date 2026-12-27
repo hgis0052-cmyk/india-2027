@@ -20,9 +20,9 @@ FL = swe.FLG_MOSEPH | swe.FLG_SPEED
 NAK = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni',
        'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha',
        'Shravana', 'Dhanishta', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati']
-res = {'pass': 0, 'fail': 0, 'items': []}
+res = {'pass': 0, 'fail': 0, 'items': [], 'all': []}
 def ck(name, ok, info=''):
-    res['pass' if ok else 'fail'] += 1
+    ok = bool(ok); res['pass' if ok else 'fail'] += 1; res['all'].append([name, ok])
     if not ok: res['items'].append(name + ('：' + str(info) if info else ''))
 def adiff(a, b): d = abs((a - b + 180) % 360 - 180); return d
 def sign_of(lon): return SIGNS[int(lon // 30) % 12]
@@ -40,7 +40,9 @@ def parse_birth(s):
     u = datetime(y, mo, d, h, mi) - timedelta(hours=tz)
     return swe.julday(u.year, u.month, u.day, u.hour + u.minute / 60), (y, mo, d, h, mi, tz)
 
-LAT, LON = 25 + 3 / 60, 121 + 30 / 60
+# 出生地座標從私人資料（ASTRO_LAYER.method.western）讀取，不寫在公開程式裡
+_m = re.search(r'北緯\s*([\d.]+)°\s*東經\s*([\d.]+)°', L['method']['western'])
+LAT, LON = float(_m.group(1)), float(_m.group(2))
 nat = {}
 for who in ('jun', 'zi'):
     N = L['natal'][who]
@@ -273,3 +275,4 @@ for who in ('jun', 'zi'):
 print('兩套星曆的差距（角秒）：', mx)
 print(f"{res['fail']} 項不符 / 共 {res['pass'] + res['fail']} 項")
 for x in res['items'][:60]: print(' -', x)
+if len(sys.argv) > 2: json.dump(res, open(sys.argv[2], 'w'), ensure_ascii=False)

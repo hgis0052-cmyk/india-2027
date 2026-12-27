@@ -116,7 +116,7 @@ let flowDayIdx=0, flowWho="both";
 function planetZh(x){ return (typeof PLANET_CH!=="undefined" && PLANET_CH[x]) || x; }
 function flowPersonCard(d, who){
   const p=d.profiles[who];
-  const asp=(p.selected_aspects||[]).map(a=>'<li>'+esc(planetZh(a.transit))+' '+esc(a.aspect)+' 本命'+esc(planetZh(a.natal))+'：實際角距 '+Number(a.actual_angle).toFixed(2)+'°，偏差 '+Number(a.orb).toFixed(2)+'°（容許 '+a.orb_limit+'°）</li>').join("")
+  const asp=(p.selected_aspects||[]).map(a=>'<li>'+esc(planetZh(a.transit))+' '+esc(a.aspect)+' 本命'+esc(planetZh(a.natal))+'：實際角距 '+Number(a.actual_angle).toFixed(2)+'°，偏差 '+Number(a.orb).toFixed(2)+'°（'+(Number(a.orb)>2.5?'08:00 時超過本站行運相位 2.5° 的標準，月亮移動快，當天另一個時間較精確':'在本站行運相位 2.5° 的標準內')+'）</li>').join("")
     || '<li class="muted">今日無符合容許度的主要相位，如實保留。</li>';
   const kw=(p.keywords||[]).map(k=>'<span class="tag">'+esc(k)+'</span>').join(" ");
   const row=(label,val)=> val ? '<p><strong>'+label+'</strong><br>'+esc(val)+'</p>' : '';

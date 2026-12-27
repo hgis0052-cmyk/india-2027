@@ -29,6 +29,8 @@ srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(H, dir
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{srv.server_address[1]}/'
 priv_code = {os.path.basename(f)[:-3]: open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(PRIV, 'statements', '*.js'))}
+# 匯入舊版離線檔時拿到的是「原始」內容；之後在資料庫裡更正過的段落，原始版本放在 private/legacy-orig/
+for f in glob.glob(os.path.join(PRIV, 'legacy-orig', '*.js')): priv_code[os.path.basename(f)[:-3]] = open(f, encoding='utf-8').read()
 priv_tok = json.load(open(os.path.join(PRIV, 'tokens.json'), encoding='utf-8'))
 
 try:
@@ -229,6 +231,13 @@ try:
     # 首頁快速按鈕
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
     ck('Q6 首頁第一屏（390×844）就看得到四大入口，資料安全列平常在工具箱下面', pj.evaluate("(()=>{scrollTo(0,0); const m=document.querySelector('#v-home .u83-m4'); const s=document.getElementById('v80Safe_home'); return !!m && m.getBoundingClientRect().top < 700 && !!s && s.getBoundingClientRect().top > m.getBoundingClientRect().top;})()"))
+    pj.evaluate("setTab('sub',{sub:'astroverify'})"); pj.wait_for_timeout(1200)
+    live = pj.evaluate("[...document.querySelectorAll('.v93-live li')].map(li=>li.className)")
+    ck('V1 星盤資料驗證中心：重算全部相符、即時檢查（星盤圖＝相位表＝每日文章）全部通過', '全部相符' in pj.inner_text('#v-sub') and len(live) >= 7 and all(c == 'ok' for c in live), live)
+    ck('V2 姿大本命盤不再畫出月亮對分金星（5.76°，超過對分 5°）', pj.evaluate("!alNatalAspects('zi',0).some(a=>[a.ka,a.kb].sort().join()===['月亮','金星'].sort().join())") and pj.evaluate("aspectsBetween({a:0},{b:185.76}).length===0"))
+    pj.evaluate("STATE.flowReadV81='brief'; setTab('sub',{sub:'flow'})"); pj.wait_for_timeout(1200)
+    ck('V3 每日流日最下面有「今日星盤依據」（正式資料）', pj.evaluate("!!document.getElementById('v93Day') && /角距/.test(document.getElementById('v93Day').textContent)"))
+    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
     qb = pj.evaluate("[...document.querySelectorAll('#v-home .v92-q > span')].map(b=>b.textContent.trim())")
     ck('Q1 首頁有四個快速按鈕', qb == ['記一筆', '拍照', '今天行程', '緊急'], qb)
     pj.click('.v92-q[data-v80go="itin"]'); pj.wait_for_timeout(500)

@@ -20,8 +20,10 @@ function moonPhaseSvg(k, waxing, size){
     +'<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="#2B2A33"/>'+lit
     +'<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="#C9A24B" stroke-width="1.2"/></svg>';
 }
-function alAspRow(a){
-  const ex=(a.exact&&a.exact.length)?a.exact.map(x=>esc(x.time.slice(5))).join("、"):(a.closest?'最接近 '+esc(a.closest.time.slice(5))+'（'+a.closest.orb+'°）':'—');
+function alAspRow(a,D){
+  /* V9.3：行運點在快照時幾乎停滯（每日移動 < 0.005°，例如交點轉向），入相出相不明確，改標「停滯」 */
+  const sp=D&&D.positions&&D.positions[a.t]?Math.abs(Number(D.positions[a.t].speed)):1;
+  const ex=(a.exact&&a.exact.length)?a.exact.map(x=>esc(x.time.slice(5))+(Number(x.orb)>0.01?'（最接近 '+Number(x.orb).toFixed(2)+'°，未精確）':'')).join("、"):(a.closest?'最接近 '+esc(a.closest.time.slice(5))+'（'+a.closest.orb+'°）':'—');
   return '<tr><td>行運'+esc(a.t)+'</td><td>'+esc(a.a)+'</td><td>本命'+esc(a.n)+'</td><td>'+Number(a.o).toFixed(2)+'°</td><td>'+(a.applying?'入相':'出相')+'</td><td>'+esc(a.term)+'</td><td>'+ex+'</td></tr>';
 }
 function alHousesHtml(h){
@@ -42,7 +44,7 @@ function astroLayerDayHtml(date, who){
     return '<details class="card" open><summary><strong>'+AL_NAME[k]+'：行運落宮與相位</strong>（'+P.aspects.length+' 個相位在 2.5° 內）</summary>'
       +'<h4>B. 行運行星落入本命宮位（Placidus）</h4>'+alHousesHtml(P.houses)
       +'<h4>C／D. 行運對本命相位（完整列表）</h4><div style="overflow-x:auto"><table><tr><th>行運</th><th>相位</th><th>本命</th><th>角距</th><th>入／出相</th><th>期間（在 2.5° 內）</th><th>精確時刻（印度時間）</th></tr>'
-      +P.aspects.map(alAspRow).join("")+'</table></div>'
+      +P.aspects.map(a=>alAspRow(a,D)).join("")+'</table></div>'
       +'<p class="muted" style="font-size:12px">「期間」是此相位在 2.5° 容許度內的實際持續時間，用來區分短期、中期、長期；個人文章只挑其中數個作為選定重點。本命點包含上升、天頂與北交點。</p></details>';
   }).join("");
   return '<section class="card" aria-label="本日星盤資料"><h3>本日星盤資料（統一資料層）</h3>'
@@ -178,6 +180,17 @@ function renderAstro(sub){
 function systemToggle(){
   return '<div class="row" style="margin-bottom:8px"><button class="'+(astroSys==='tropical'?'primary':'')+'" data-astro-sys="tropical">西洋（Tropical）</button><button class="'+(astroSys==='sidereal'?'primary':'')+'" data-astro-sys="sidereal">印度吠陀（Sidereal・Lahiri）</button></div>';
 }
+/* ---- V9.3 星盤圖共用正式資料：本命與行運相位線都從 ASTRO_LAYER 取，不在畫圖時另外計算 ---- */
+function alLon(N,k){ const x=(N.points&&N.points[k])||(N.angles&&N.angles[k]); return x?Number(x.lon):null; }
+function alNatalAspects(who, shift){
+  const N=ASTRO_LAYER.natal[who]; const sh=v=>((v-(shift||0))%360+360)%360;
+  return N.aspects.map(a=>{ const x=alLon(N,a.a), y=alLon(N,a.b); return (x===null||y===null)?null:{t:a.aspect,a:sh(x),b:sh(y),ka:a.a,kb:a.b,o:Number(a.orb)}; }).filter(Boolean);
+}
+function alDayOf(date){ return ASTRO_LAYER.days.find(d=>d.date===date)||null; }
+function alTransitAspects(date, who){
+  const D=alDayOf(date), N=ASTRO_LAYER.natal[who]; if(!D) return [];
+  return D.persons[who].aspects.map(a=>{ const t=D.positions[a.t], y=alLon(N,a.n); return (!t||y===null)?null:{t:a.a,a:Number(t.lon),b:y,ka:"行運"+a.t,kb:"本命"+a.n,o:Number(a.o)}; }).filter(Boolean);
+}
 function natalPage(who){
   const n=natalOf(who);
   const tr=n.tropical, sid=n.sid;
@@ -196,7 +209,8 @@ function natalPage(who){
       +'<tr><td>月宿</td><td colspan="3">'+esc(sid.moonNak)+'（Lahiri Ayanamsa '+sid.ayanamsa.toFixed(2)+'°）</td></tr>';
   }
   const aspPl = astroSys==="tropical" ? trPl : sidPl;
-  const natalAsp = aspectsBetween(aspPl, aspPl, {self:true, orb:6});
+  /* V9.3：相位線直接用正式計算資料（ASTRO_LAYER）的相位清單，與相位表、靈魂文章同一份；以前一律用 6°，會多畫出超過容許度的線 */
+  const natalAsp = alNatalAspects(who, astroSys==="tropical"?0:sid.ayanamsa);
   const wheel = astroSys==="tropical"
     ? wheelSvg({ascLon:n.asc.lon, cusps:n.cusps, planets:trPl, aspects:natalAsp, label:n.name+" 西洋星盤"})
     : wheelSvg({ascLon:sid.asc.lon!==undefined?sid.asc.lon:((n.asc.lon-sid.ayanamsa)%360+360)%360, planets:sidPl, aspects:natalAsp, label:n.name+" 恆星黃道盤"});
@@ -234,18 +248,19 @@ function transitPage(){
   const natalJ={}; Object.keys(ASTRO.natal.jun.tropical).forEach(k=>natalJ[k]=ASTRO.natal.jun.tropical[k].lon);
   const natalZ={}; Object.keys(ASTRO.natal.zi.tropical).forEach(k=>natalZ[k]=ASTRO.natal.zi.tropical[k].lon);
   const plT={}; Object.keys(pl).forEach(k=>{ if(k!=="南交點") plT[k]=pl[k]; });
-  const wheel=wheelSvg({ascLon:ASTRO.natal.jun.asc.lon, cusps:ASTRO.natal.jun.cusps, planets:natalJ, outer:pl, aspects:aspectsBetween(plT,natalJ,{orb:2.5}), label:"均大行運雙環盤"});
-  const wheelZ=wheelSvg({ascLon:ASTRO.natal.zi.asc.lon, cusps:ASTRO.natal.zi.cusps, planets:natalZ, outer:pl, aspects:aspectsBetween(plT,natalZ,{orb:2.5}), label:"姿大行運雙環盤"});
+  const wheel=wheelSvg({ascLon:ASTRO.natal.jun.asc.lon, cusps:ASTRO.natal.jun.cusps, planets:natalJ, outer:pl, aspects:alTransitAspects(d.date,"jun"), label:"均大行運雙環盤"});
+  const wheelZ=wheelSvg({ascLon:ASTRO.natal.zi.asc.lon, cusps:ASTRO.natal.zi.cusps, planets:natalZ, outer:pl, aspects:alTransitAspects(d.date,"zi"), label:"姿大行運雙環盤"});
   const table=ASTRO.days.map(x=>{
     const rt=Object.keys(x.pos).filter(k=>x.pos[k].indexOf("R")>-1).map(k=>PLANET_CH[k]||k).join(" ")||"—";
-    const aj=x.asp.jun.slice(0,2).map(a=>a.t+" 與本命"+a.n+" "+a.a+"（"+a.o.toFixed(1)+"°）").join("；")||"—";
-    const az=x.asp.zi.slice(0,2).map(a=>a.t+" 與本命"+a.n+" "+a.a+"（"+a.o.toFixed(1)+"°）").join("；")||"—";
+    const LD=alDayOf(x.date), top=w=>LD?LD.persons[w].aspects.slice().sort((p,q)=>p.o-q.o).slice(0,2):x.asp[w].slice(0,2);
+    const aj=top("jun").map(a=>a.t+" 與本命"+a.n+" "+a.a+"（"+Number(a.o).toFixed(2)+"°）").join("；")||"—";
+    const az=top("zi").map(a=>a.t+" 與本命"+a.n+" "+a.a+"（"+Number(a.o).toFixed(2)+"°）").join("；")||"—";
     return '<tr><td>'+x.date.slice(5)+'<br><span class="muted">'+x.wd+'・第'+x.n+'天</span></td><td>'+esc(x.pos["太陽"])+'</td><td>'+esc(x.pos["月亮"])+'<br><span class="muted">'+esc(x.phase)+'</span></td><td>'+esc(rt)+'</td><td>均 '+x.pers.jun.day+'　姿 '+x.pers.zi.day+'</td><td class="muted" style="font-size:12px">均：'+esc(aj)+'<br>姿：'+esc(az)+'</td></tr>';
   }).join("");
   return '<div class="card"><h3>22 天行運（印度 08:00 快照）</h3><p class="muted">快照時間為印度當地時間 08:00（Asia/Kolkata，UTC+5:30）。全天內行星位置會持續移動，本表不代表整日完全不變。相位容許度上限約 2.5°。</p>'
     +'<label for="transitDay">選擇日期</label><select id="transitDay">'+opts+'</select>'
     +'<div style="margin-top:10px">'+wheel+'</div>'
-    +'<p class="muted">均大：內環為本命行星，外環為當日行運；線條為行運與本命行星之間的相位（容許度 2.5°）。</p>'
+    +'<p class="muted">均大：內環為本命行星，外環為當日行運；線條為行運與本命（含上升、天頂）之間的相位，容許度 2.5°，與下表及每日文章同一份正式計算資料。</p>'
     +'<div style="margin-top:10px">'+wheelZ+'</div>'
     +'<p class="muted">姿大：內環為本命行星，外環為當日行運（同一日期）。</p>'+aspectLegendHtml()+'</div>'
     +'<div class="card"><div style="overflow-x:auto"><table><tr><th>日期</th><th>太陽</th><th>月亮</th><th>逆行</th><th>個人日數</th><th>重要相位（計算）</th></tr>'+table+'</table></div>'

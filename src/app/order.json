@@ -109,5 +109,7 @@
  "modules/u87_flowbook.js",
  "modules/u91_v9export.js",
  "modules/v92_quickbar.js",
+ "modules/v93_verify_data.js",
+ "modules/v93_astroverify.js",
  "init.js"
 ]

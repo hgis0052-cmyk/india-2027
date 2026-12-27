@@ -10,7 +10,7 @@ function v62Ps(a){ return (a||[]).map(p=>'<p>'+esc(p)+'</p>').join(""); }
 function v62Kw(list){ return (list||[]).map(k=>'<span class="tag">'+esc(k)+'</span>').join(" "); }
 function v62Geo(d, who){
   const p=d.profiles[who];
-  const asp=(p.selected_aspects||[]).map(a=>'<li>'+esc(planetZh(a.transit))+' '+esc(a.aspect)+' 本命'+esc(planetZh(a.natal))+'：實際角距 '+Number(a.actual_angle).toFixed(2)+'°，偏差 '+Number(a.orb).toFixed(2)+'°（容許 '+a.orb_limit+'°）</li>').join("")
+  const asp=(p.selected_aspects||[]).map(a=>'<li>'+esc(planetZh(a.transit))+' '+esc(a.aspect)+' 本命'+esc(planetZh(a.natal))+'：實際角距 '+Number(a.actual_angle).toFixed(2)+'°，偏差 '+Number(a.orb).toFixed(2)+'°（'+(Number(a.orb)>2.5?'08:00 時超過本站行運相位 2.5° 的標準，月亮移動快，當天另一個時間較精確':'在本站行運相位 2.5° 的標準內')+'）</li>').join("")
     || '<li class="muted">今日無符合容許度的主要相位，如實保留。</li>';
   return '<ul>'+asp+'</ul>'+(p.moon_aspect_note?'<p class="muted">'+esc(p.moon_aspect_note)+'</p>':'');
 }
