@@ -10,7 +10,7 @@ export const hasKey = !!KEY;
 const sha = s => crypto.createHmac('sha256', KEY).update(s).digest('hex');
 const CAND = [/(?:19|20)\d\d\/\d{1,2}\/\d{1,2}/g, /\b[A-Z]{2} ?\d{3,4}\b/g, /\d{1,3}(?:,\d{3})+|\b\d{4,6}\b/g];
 const NATAL = new RegExp('(均大|姿大|你的|妳的)[^。\\n"\']{0,10}(太陽|月亮|水星|金星|火星|木星|土星|天王星|海王星|冥王星|上升|天頂|北交點|南交點|命主星|羅喉|計都)[^。\\n"\']{0,8}(牡羊|金牛|雙子|巨蟹|獅子|處女|天秤|天蠍|射手|摩羯|水瓶|雙魚|第[一二三四五六七八九十]+宮|[0-9]+宮)');
-const STRUCT = [[/"jd_ut"\s*:/, '星盤原始資料（jd_ut）'], [/"natal"\s*:\s*\{/, '本命盤資料（natal）'], [/@@PRIVATE:|@@TOKEN:/, '未組裝的私人資料標記']];
+const STRUCT = [[/"jd_ut"\s*:/, '星盤原始資料（jd_ut）'], [/"natal"\s*:\s*\{/, '本命盤資料（natal）'], [/@@PRIVATE\??:|@@TOKEN:/, '未組裝的私人資料標記']];
 const norm = s => s.replace(/ /g, '');
 export function scanText(text, opts = {}) {
   const hits = [];

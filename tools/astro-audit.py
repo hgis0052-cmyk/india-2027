@@ -397,6 +397,30 @@ for w in ('jun', 'zi'):
                     ok = SIGNS[sign_i(L_)] == sg or SIGNS[sign_i((L_ - NAT[w]['vedic']['ayanamsa']) % 360)] == sg
                     ck(f'{w} 第{i+1}章 {k}在{sg}（西洋或印度）', ok)
 
+# ---------- 八、靈魂使用說明書新章（SOUL_BOOK2）正文裡的行星位置 ----------
+try: SB2 = J('SOUL_BOOK2')
+except Exception: SB2 = None
+if SB2:
+    CAT = '靈魂使用說明書引用的本命數據'
+    RP = re.compile(r'你的' + PL + r'(?:點)?在' + SG + r'座\s*([\d.]+)°')
+    RV = re.compile(r'印度占星(?:中|裡)，' + PL + r'(?:同樣)?在' + SG + r'座')
+    for w in ('jun', 'zi'):
+        for c in SB2[w]:
+            txt = '\n'.join(c['paras'])
+            for m in RP.finditer(txt):
+                k, sg, dg = m.groups(); L_ = natal_lon(w, k)
+                if L_ is None: continue
+                ctx = txt[max(0, m.start() - 25):m.start()]
+                if '恆星黃道' in ctx or '印度' in ctx:   # 這句說的是印度占星（恆星黃道）的位置
+                    V_ = NAT[w]['vedic']; v = V_['lagna'] if k == '上升' else V_['planets'].get(k)
+                    ck(f"{w} {c['t'][:8]} 印度 {k}在{sg}{dg}°", bool(v) and v['sign'] == sg and abs(v['deg'] - float(dg)) < 0.006, v and (v['sign'], v['deg']))
+                else: ck(f"{w} {c['t'][:8]} {k}在{sg}{dg}°", SIGNS[sign_i(L_)] == sg and abs(L_ % 30 - float(dg)) < 0.006, round(L_ % 30, 3))
+            for m in RV.finditer(txt):
+                k, sg = m.groups(); v = NAT[w]['vedic']['planets'].get(k)
+                if v: ck(f"{w} {c['t'][:8]} 印度 {k}在{sg}", v['sign'] == sg, v['sign'])
+            for b in c['basis']:
+                ck(f"{w} {c['t'][:8]} 依據行存在", isinstance(b, str) and len(b) > 3)
+
 # ---------- 輸出 ----------
 base = json.load(open(BASE))
 BC = {}

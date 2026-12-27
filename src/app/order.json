@@ -111,5 +111,6 @@
  "modules/v92_quickbar.js",
  "modules/v93_verify_data.js",
  "modules/v93_astroverify.js",
+ "modules/v93_book2.js",
  "init.js"
 ]

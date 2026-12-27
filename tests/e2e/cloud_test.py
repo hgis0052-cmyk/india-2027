@@ -31,6 +31,9 @@ BASE = f'http://127.0.0.1:{srv.server_address[1]}/'
 priv_code = {os.path.basename(f)[:-3]: open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(PRIV, 'statements', '*.js'))}
 # 匯入舊版離線檔時拿到的是「原始」內容；之後在資料庫裡更正過的段落，原始版本放在 private/legacy-orig/
 for f in glob.glob(os.path.join(PRIV, 'legacy-orig', '*.js')): priv_code[os.path.basename(f)[:-3]] = open(f, encoding='utf-8').read()
+# 舊版離線檔裡只有位置表列出的段落；之後才新增的選用段落（例如 SOUL_BOOK2）不在匯入範圍內
+_lay = json.load(open(os.path.join(ROOT, 'src/app/private-layout.json'), encoding='utf-8'))['at']
+priv_code = {k: v for k, v in priv_code.items() if k in _lay}
 priv_tok = json.load(open(os.path.join(PRIV, 'tokens.json'), encoding='utf-8'))
 
 try:
@@ -237,6 +240,12 @@ try:
     ck('V2 姿大本命盤不再畫出月亮對分金星（5.76°，超過對分 5°）', pj.evaluate("!alNatalAspects('zi',0).some(a=>[a.ka,a.kb].sort().join()===['月亮','金星'].sort().join())") and pj.evaluate("aspectsBetween({a:0},{b:185.76}).length===0"))
     pj.evaluate("STATE.flowReadV81='brief'; setTab('sub',{sub:'flow'})"); pj.wait_for_timeout(1200)
     ck('V3 每日流日最下面有「今日星盤依據」（正式資料）', pj.evaluate("!!document.getElementById('v93Day') && /角距/.test(document.getElementById('v93Day').textContent)"))
+    ck('B1 靈魂專書新章還沒放進資料庫時：App 照常開啟，章數維持原本的 11 章', pj.evaluate("v81BChapters('jun').length") == 11)
+    sh_id = sql("select id from spaces where slug='shared'")[0]['id']; jun_id = sql("select id from auth.users where email='jun@example.com'")[0]['id']
+    sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code','SOUL_BOOK2.101',$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', 'SOUL_BOOK2.101.js'), encoding='utf-8').read()}), jun_id)
+    pj.reload(); loaded(pj); pj.wait_for_timeout(800)
+    ck('B2 新章放進資料庫後重新開啟：均大、姿大各 19 章（新增 8 章行星章）', pj.evaluate("[v81BChapters('jun').length, v81BChapters('zi').length]") == [19, 19])
+    ck('B3 新章每章都有星盤依據與生命實踐', pj.evaluate("v81BChapters('zi').slice(11).every(c=>c.basis.length>=3 && /晨間/.test(c.paras.join('')) && /晚間/.test(c.paras.join('')))"))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
     qb = pj.evaluate("[...document.querySelectorAll('#v-home .v92-q > span')].map(b=>b.textContent.trim())")
     ck('Q1 首頁有四個快速按鈕', qb == ['記一筆', '拍照', '今天行程', '緊急'], qb)

@@ -8,6 +8,8 @@ export function assembleFull(privDir = path.join(ROOT, 'private')) {
   const stmt = id => { const p = path.join(privDir, 'statements', id + '.js'); if (!fs.existsSync(p)) throw new Error('缺少私人資料：' + id); return fs.readFileSync(p, 'utf8'); };
   const js = readOrder().map(f => fs.readFileSync(path.join(ROOT, 'src/app', f), 'utf8')).join('')
     .replace(/\/\*@@PRIVATE:([\w.]+)@@\*\//g, (_, id) => stmt(id))
+    // 選用的私人段落（之後新增的內容，例如靈魂專書新章）：本機有就放進去，沒有就留空
+    .replace(/\/\*@@PRIVATE\?:([\w.]+)@@\*\//g, (_, id) => { const p = path.join(privDir, 'statements', id + '.js'); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; })
     .replace(/@@TOKEN:(t\d+)@@/g, (_, id) => { if (!(id in tokens)) throw new Error('缺少私人字串：' + id); return tokens[id]; });
   const tpl = fs.readFileSync(path.join(ROOT, 'src/template.html'), 'utf8');
   const i = tpl.indexOf('@@APP@@'); if (i < 0 || tpl.indexOf('@@APP@@', i + 1) > 0) throw new Error('template.html 需要剛好一個 @@APP@@');

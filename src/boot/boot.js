@@ -6,6 +6,8 @@
   'use strict';
   var CFG = window.JZ_CONFIG || {};
   var RE = /\/\*@@PRIVATE:([\w.]+)@@\*\/|@@TOKEN:(t\d+)@@/g;
+  // 選用的私人段落：之後才新增的內容（例如靈魂專書新章）。資料庫有就放進去，沒有就留空，不影響開啟
+  var RE_OPT = /\/\*@@PRIVATE\?:([\w.]+)@@\*\//g;
   var sb = null, ctx = {}, box = null, publicText = null, layout = null;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -184,7 +186,8 @@
         message('私人內容還沒匯入', '私人內容要由管理員先匯入一次。請均大登入完成匯入後，再按「再試一次」。', [['retry', '再試一次'], ['logout', '登出']]); return;
       }
       RE.lastIndex = 0;
-      run(publicText.replace(RE, function (_, cid, tid) { return cid ? c.code[cid] : c.token[tid]; }));
+      run(publicText.replace(RE_OPT, function (_, id) { return typeof c.code[id] === 'string' ? c.code[id] : ''; })
+        .replace(RE, function (_, cid, tid) { return cid ? c.code[cid] : c.token[tid]; }));
     }).catch(function (e) { message('載入失敗', String((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
   }
   function run(js) {
