@@ -224,10 +224,11 @@ try:
     # 資料安全中心、畫面
     pj.evaluate("document.getElementById('v80SaveBadge').click()"); pj.wait_for_timeout(500)
     ck('U1 資料安全中心改成顯示帳號同步狀態', '雲端同步（帳號登入）' in pj.inner_text('body') and '需用 Artifact 連結' not in pj.inner_text('#v80CloudCard'))
-    ck('U2 雲端狀態只顯示一次（標題列的「已儲存」隱藏，同步列顯示「已同步」）', pj.evaluate("document.getElementById('v80SaveBadge').hidden") and '已同步' in pj.inner_text('#jzSync'))
+    ck('U2 雲端狀態只顯示一次（標題列的「已儲存」隱藏，同步列顯示「已同步」）', not pj.is_visible('#v80SaveBadge') and '已同步' in pj.inner_text('#jzSync'))
     ck('U4 首頁倒數和行前準備中心用同一個日期（出發前＝台灣日期）', pj.evaluate("todayIndia()===pToday() && todayIndia()===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})"))
     # 首頁快速按鈕
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
+    ck('Q6 首頁第一屏（390×844）就看得到四大入口，資料安全列平常在工具箱下面', pj.evaluate("(()=>{scrollTo(0,0); const m=document.querySelector('#v-home .u83-m4'); const s=document.getElementById('v80Safe_home'); return !!m && m.getBoundingClientRect().top < 700 && !!s && s.getBoundingClientRect().top > m.getBoundingClientRect().top;})()"))
     qb = pj.evaluate("[...document.querySelectorAll('#v-home .v92-q > span')].map(b=>b.textContent.trim())")
     ck('Q1 首頁有四個快速按鈕', qb == ['記一筆', '拍照', '今天行程', '緊急'], qb)
     pj.click('.v92-q[data-v80go="itin"]'); pj.wait_for_timeout(500)

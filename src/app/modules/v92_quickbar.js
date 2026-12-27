@@ -17,8 +17,12 @@ function v92QuickBar() {
 v80Home = function (legacy) {
   if (v81WantLegacy) return legacy;
   const date = u83Date(), ph = u83Phase(date); const k = u83Key(); if (k !== u83HomeKey) v80Slide = u83SlideFor(ph, date); u83HomeKey = k;
-  return safe(() => u83Cover(ph, date), "封面") + safe(() => v92QuickBar(), "快速按鈕") + safe(() => u83Safe(), "資料安全") + safe(() => u83Main4(ph, date), "四大入口")
+  /* 資料安全列：有紅色警示（儲存失敗、需要還原等）才放在最上面；平常放在隨身工具下面，讓四大入口不用往下捲 */
+  let urgent = false; try { urgent = v80StatusLine().cls === "bad" || v80Warnings().some(w => w.lvl === "bad"); } catch (e) { urgent = true; }
+  const safeBox = safe(() => u83Safe(), "資料安全");
+  return safe(() => u83Cover(ph, date), "封面") + safe(() => v92QuickBar(), "快速按鈕") + (urgent ? safeBox : "") + safe(() => u83Main4(ph, date), "四大入口")
     + v81Tools().replace('<div class="v81h-sec"><h2>隨身工具</h2><span></span></div>', '<div class="ds-sec"><h2>隨身工具</h2><span></span></div>')
+    + (urgent ? "" : safeBox)
     + safe(() => u83Focus(ph, date), "現在的重點")
     + '<p class="v81h-foot"><button class="ghost" data-go="sub" data-sub="overview">原首頁的完整旅程總覽</button></p>'
     + '<p class="v81h-foot">插畫皆為原創；照片來自 Wikimedia Commons 自由授權，攝影者與授權寫在每張照片下方，完整清單見「更多 → 圖片來源與授權」。</p>';
@@ -26,6 +30,7 @@ v80Home = function (legacy) {
 document.head.insertAdjacentHTML("beforeend", '<style id="v92Css">'
   + '.v92-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 14px}'
   + '.v92-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;padding:10px 2px;border-radius:18px;border:1px solid #D9E9DF;background:#EEF6F1;color:#165B45;font-size:15px;font-weight:700;box-shadow:0 1px 2px rgba(22,91,69,.08);cursor:pointer;-webkit-tap-highlight-color:transparent}'
+  + '#v80SaveBadge[hidden]{display:none!important}'
   + '.v92-q svg{width:36px;height:36px}.v92-q:active{transform:scale(.97)}.v92-q:focus-visible{outline:3px solid rgba(22,91,69,.45);outline-offset:2px}'
   + '.v92-q.v92-sos{background:#FBEAE6;border-color:#F0C9C0;color:#9A2D1B}'
   + 'body.big .v92-q{font-size:17px;min-height:96px}body.big .v92-q svg{width:40px;height:40px}'
