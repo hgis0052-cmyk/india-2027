@@ -18,6 +18,8 @@
 - 兩個專案都跑過 `tests/db/remote-check.sql`（21 項權限檢查，跑完自動復原，不留測試資料）。
 - Vercel 環境變數：Production 接正式專案，Preview 與 Development 接測試專案。
 
+狀態（2026-12-27）：正式專案已建立兩人的帳號、執行初始化（兩人身分、三個空間、兩人都是管理員），並已關閉公開註冊。測試專案的帳號等到要試搬資料時再建立。
+
 需要你在 Supabase 後台親手做（會用到你們的密碼，所以不能由 Claude 代做）：
 
 1. 兩個專案都做：Authentication → Sign In / Providers → **關閉「Allow new users to sign up」** → Save。
