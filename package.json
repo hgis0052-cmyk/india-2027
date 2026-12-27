@@ -1,0 +1,24 @@
+{
+  "name": "india-2027",
+  "version": "9.0.2",
+  "description": "均大♾️姿大 INDIA 2027 私人雲端旅行 App",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:full": "node scripts/build.mjs --full --verify",
+    "check:private": "node scripts/check-private.mjs . --source && node scripts/check-private.mjs dist",
+    "sql:bundle": "node scripts/bundle-sql.mjs",
+    "test:db": "node tests/db/run.mjs",
+    "test": "npm run build && npm run check:private && node scripts/bundle-sql.mjs --check && npm run test:guard && npm run test:db",
+    "test:guard": "node tests/guard.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "acorn": "^8.19.2",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

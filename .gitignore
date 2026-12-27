@@ -1,0 +1,10 @@
+node_modules/
+private/
+build-private/
+dist/
+.env
+.env.*
+*.zip
+*.enc
+.DS_Store
+.vercel

@@ -1,0 +1,85 @@
+/* ===== V8.1 內容深化（三）｜神祇深度頁新增三位：舞王濕婆、半女自在天、杉塔杜爾迦（18 → 21 位） */
+KN.shantadurga={o:"Śāntādurgā",k:"神話",r:["Alexander Henn《Hindu-Catholic Encounters in Goa》","Axelrod & Fuerch〈Flight of the Deities〉"],d:"果阿最受敬愛的女神之一，名字意為「平靜的杜爾迦」。地方傳說她調停了濕婆與毗濕奴的爭執，造像常雙手各持一條蛇；主廟在果阿蓬達附近的卡夫萊姆。",rel:["durga","goatemple","templemove"]};
+KN_ZH.shantadurga="杉塔杜爾迦（Śāntādurgā）"; KDB_KNTYPE.shantadurga="dei";
+Object.assign(DEITY_PAGES,{
+ nataraja:{zh:"舞王濕婆（納塔拉賈）",en:"Nataraja",sa:"Naṭarāja / 泰米爾：Āṭavallāṉ",kn:"nataraja",acad:"ac03",hs:"nataraja",
+  core:"舞王是濕婆以宇宙之舞呈現的形象：在火焰環中單腳站立，踩著代表無知的侏儒，四隻手分別拿著手鼓、托著火焰、結無畏印，並指向抬起的腳。最著名的是十至十二世紀南印度朱羅王朝的青銅像；泰米爾納德邦的吉登伯勒姆神廟是舞王信仰的中心。2004 年，日內瓦的歐洲核子研究組織（CERN）獲贈一尊舞王像，常被當成科學與宗教對話的象徵。",
+  etym:"Naṭarāja 由 naṭa（舞者、演員）與 rāja（王）組成，意思是「舞者之王」。朱羅時期的泰米爾銘文稱他為 Āṭavallāṉ，意為「擅長舞蹈的人」。他跳的激烈之舞稱為「坦達瓦」（tāṇḍava），帕爾瓦蒂的柔美之舞稱為「拉斯亞」（lāsya）。",
+  origin:"濕婆與舞蹈的關係早見於史詩與往世書。舞蹈濕婆的石刻在帕拉瓦時期（約七至九世紀）已經出現，埃洛拉與象島石窟也有多臂的舞蹈濕婆浮雕；到了朱羅王朝，才定型為火焰環中單腳起舞的青銅像。",
+  tradition:"南印度的濕婆聖典派把舞王的舞蹈解釋為神的五種作為（pañcakṛtya）：創造、維持、毀滅、隱藏與恩典。泰米爾的六十三位那衍納爾聖者，在讚歌裡一再歌頌吉登伯勒姆的舞者。北印度的濕婆崇拜則以林伽為主，舞王造像相對少見。",
+  texts:"泰米爾聖典《提魯穆萊》（收錄那衍納爾的讚歌）；提魯穆拉爾的《提魯曼提拉姆》講述舞蹈的意義；吉登伯勒姆的地方往世書（Koyil Purāṇam）；婆羅多的《舞論》（Nāṭyaśāstra）第 4 章列出 108 種舞姿（karaṇa）。",
+  myths:"松林仙人的故事：濕婆化身乞食者走進森林，仙人召來老虎、毒蛇、侏儒與火焰攻擊他，他卻把這一切變成舞蹈的裝扮（見神話館〈舞王與松林仙人〉）。吉登伯勒姆的傳說：他在蛇身聖者帕坦伽利與虎足仙人面前跳起永恆之舞。提魯瓦蘭加杜的地方傳說：他與迦梨比舞，高舉一腿，迦梨不願效仿而認輸。",
+  family:"舞王是濕婆的一個形象。在吉登伯勒姆，他的伴侶是希瓦卡米（Śivakāmasundarī，帕爾瓦蒂的名號之一），常以青銅像立在一旁，靜靜看著他跳舞。",
+  forms:"最常見的是「喜樂之舞」（Ānanda Tāṇḍava）；高舉一腿的「烏爾德瓦坦達瓦」；在火葬場起舞的形象等。南印度有「五大舞堂」（pañca sabhai），吉登伯勒姆是其中的「金堂」。",
+  appearance:"火焰環圍繞全身；頭髮向兩側飛揚，髮間有恆河女神小像、新月與骷髏；右上手持沙漏形的手鼓（ḍamaru），左上手托著火焰；右下手結無畏印，左下手橫在胸前指向抬起的左腳（象鼻手勢）；右腳踩著侏儒阿帕斯瑪拉（Apasmāra）。",
+  attributes:"手鼓代表創造的節奏；火焰代表毀滅與轉化；無畏印代表保護；指向抬起之腳的手，代表皈依與解脫的道路；被踩住的侏儒代表無知與健忘；火焰環被解釋為宇宙或時間的循環（後世詮釋各有不同）。",
+  vahana:"舞王像本身不帶坐騎；濕婆的公牛南迪通常坐在神廟對面，面向主殿，代表等待與專注的信徒。",
+  thought:"舞蹈把宇宙看成不斷運動、生滅相續的節奏；聖典派把創造到恩典都放進同一支舞。吉登伯勒姆被視為「空」（ākāśa）的聖地，神殿裡有一個以空無代表神的位置，被稱為「吉登伯勒姆的祕密」。",
+  worship:"吉登伯勒姆每年有兩次大型節慶：約十二至一月的阿魯德拉・達爾桑（Ārudrā Darśanam），以及約六至七月的阿尼・提魯曼賈南；摩訶濕婆之夜前後還有古典舞者聚集的舞蹈節（Natyanjali）。",
+  art:"朱羅王朝的青銅像；坦賈武爾大廟的壁畫；吉登伯勒姆塔門上的 108 種舞姿浮雕；埃洛拉與象島石窟較早的多臂舞蹈濕婆。德里國家博物館也收藏多件南印度青銅像。",
+  temples:"吉登伯勒姆舞王神廟（泰米爾納德邦）；坦賈武爾布里哈迪斯瓦拉神廟；五大舞堂中的馬杜賴、提魯內爾維利、庫特拉勒姆與提魯瓦蘭加杜。",
+  trip:"行程沒有去南印度。若在德里有空檔參觀國家博物館（以行程為準），可以找朱羅青銅舞王；在瓦拉納西與果阿的濕婆神廟，也可以留意牆上的舞蹈濕婆。火焰環是辨認南印度舞王風格的線索。",
+  reflection:"舞王的一隻手拿著創造的鼓，另一隻手托著毀滅的火，臉上卻很平靜。旅途也有開始與結束、混亂與秩序。今天的你，能不能在變動之中，保留一點平靜的節奏？",
+  points:["濕婆以宇宙之舞呈現的形象","火焰環中單腳站立","手鼓代表創造，火焰代表毀滅","右腳踩著代表無知的侏儒","左手指向抬起的腳：解脫之道","朱羅王朝青銅像最著名","吉登伯勒姆是舞王信仰中心","五種作為：創造、維持、毀滅、隱藏、恩典","CERN 有一尊舞王像（2004 年）"],
+  refs:[["Ananda K. Coomaraswamy","The Dance of Śiva（1918）","","學術專書",""],["David Smith","The Dance of Siva: Religion, Art and Poetry in South India（Cambridge University Press, 1996）","","學術專書",""],["Vidya Dehejia 等","The Sensuous and the Sacred: Chola Bronzes from South India（American Federation of Arts, 2002）","","展覽圖錄",""],["Bharata","《舞論》（Nāṭyaśāstra）第 4 章","","經典章節",""]],
+  more:["dp:shiva","dp:parvati","dp:kali","my:daruvana"],
+  qs:[["這尊舞王像是什麼年代的？","How old is this Nataraja image?"],["腳下的侏儒代表什麼？","What does the dwarf under his foot represent?"],["這是朱羅時期的青銅像嗎？","Is this a Chola-period bronze?"]]},
+ ardhanari:{zh:"半女自在天",en:"Ardhanarishvara",sa:"Ardhanārīśvara",kn:"ardhanari",acad:"ac04",hs:"ardhanari",
+  core:"半女自在天是濕婆與帕爾瓦蒂合為一身的形象：右半是濕婆，左半是女神。它表現陽與陰、靜與動、意識與能量（夏克提）不可分離。造像最早約見於公元一至二世紀的貴霜時期秣菟羅（學術推估），象島石窟有一幅著名的浮雕。",
+  etym:"Ardhanārīśvara 由 ardha（一半）、nārī（女性）與 īśvara（主）組成，意思是「一半是女性的主」。泰米爾詩人稱濕婆為 Mātorupākaṉ，意思也是「一半是女人的那位」。",
+  origin:"《廣林奧義書》1.4.3 已有原人把自己分成兩半、成為丈夫與妻子的說法。造像約在貴霜時期出現；往世書的創世故事說，梵天看見半女自在天之後，才懂得把創造分成男與女。",
+  tradition:"濕婆派與夏克提派都重視這個形象：濕婆派說濕婆本身就包含女神；夏克提派則強調沒有夏克提，濕婆無法行動。商羯羅傳統的《美的波浪》第 1 頌說，濕婆與夏克提結合才能創造，否則連動都動不了。",
+  texts:"《林伽往世書》《濕婆往世書》中的創世敘事；帕爾瓦蒂苦行以求成為濕婆一半的故事（見於南印度的地方往世書，例如阿魯那恰拉的傳說）；泰米爾那衍納爾的讚歌；《美的波浪》。",
+  myths:"布林吉仙人只想繞行濕婆、不繞帕爾瓦蒂，女神因此與濕婆合為一身（見神話館〈布林吉與半女自在天〉）；帕爾瓦蒂在阿魯那恰拉山苦行，濕婆答應把左半身給她（地方傳說）；梵天創造時的困境，因看見半女自在天而解決。",
+  family:"他本身就是濕婆與帕爾瓦蒂；有時兩人的兒子象頭神與室建陀出現在兩側，旁邊也可能站著瘦成骨架、三條腿的布林吉仙人。",
+  forms:"站姿最常見，身體呈現女性的三曲姿勢；也有四臂、坐在公牛南迪上，或公牛與獅子並列的形象。在細密畫中，常以左右兩種膚色、兩種衣著表現。",
+  appearance:"右半：盤起的髮髻與新月、男性胸膛、虎皮短裙、蛇飾；左半：精緻的髮飾與耳環、豐滿的胸部、絲質長裙與腳鐲。兩邊的耳環也常不一樣。",
+  attributes:"右手常持三叉戟或結無畏印，左手持蓮花或鏡子；身上同時有濕婆的蛇與女神的首飾，腳下可能同時有公牛與獅子。",
+  vahana:"公牛南迪（濕婆）與獅子（女神）都可能出現，有時兩隻並列在腳下，象徵兩種力量合而為一。",
+  thought:"意識與能量、靜與動不可分：在夏克提派與密續中，濕婆是純粹的意識，夏克提是讓一切運動的力量。現代也有人把這個形象讀成性別流動與平等的象徵，這屬於現代詮釋。",
+  worship:"專屬的神廟不多，最著名的是泰米爾納德邦提魯琴戈德山上的阿爾達納里什瓦拉神廟。在多數神廟裡，他以外牆浮雕或青銅像的形式出現。",
+  art:"秣菟羅貴霜時期造像；象島石窟浮雕（約六世紀，世界遺產）；朱羅青銅像；拉賈斯坦與帕哈里細密畫。",
+  temples:"提魯琴戈德阿爾達納里什瓦拉神廟；象島石窟；南印度許多濕婆神廟的外牆壁龕。",
+  trip:"行程沒有專門的半女自在天神廟。在博物館或濕婆神廟的浮雕上，找找左右兩邊衣著、耳環、胸部不同的造像：通常右邊是濕婆，左邊是帕爾瓦蒂。",
+  reflection:"半女自在天把兩種看似相反的力量放在同一個身體裡。兩個人一起旅行，也是在學習同時保有自己和對方。這幾天，你們在哪些地方補足了彼此？",
+  points:["濕婆與帕爾瓦蒂合為一身","右半是濕婆，左半是帕爾瓦蒂","象徵意識與能量不可分","最早造像約在貴霜時期（推估）","《廣林奧義書》有原人分成兩半的說法","象島石窟有著名浮雕","腳下可同時有公牛與獅子","布林吉仙人的故事解釋它的由來","現代也被解讀為性別流動的象徵"],
+  refs:[["Ellen Goldberg","The Lord Who Is Half Woman: Ardhanārīśvara in Indian and Feminist Perspective（SUNY Press, 2002）","","學術專書",""],["Stella Kramrisch","The Presence of Śiva（Princeton University Press, 1981）","","學術專書",""],["《廣林奧義書》","1.4.3","","經典章節",""],["《美的波浪》","第 1 頌（Saundaryalaharī）","","經典章節",""]],
+  more:["dp:shiva","dp:parvati","my:bhringi","my:sati-daksha"],
+  qs:[["這尊像哪一邊是濕婆、哪一邊是帕爾瓦蒂？","Which side of this image is Shiva and which is Parvati?"],["這裡有半女自在天的像嗎？","Is there an image of Ardhanarishvara here?"],["這個形象在這裡有什麼特別的意義？","What special meaning does this form have here?"]]},
+ shantadurga:{zh:"杉塔杜爾迦（和平女神）",en:"Shantadurga",sa:"Śāntādurgā",kn:"shantadurga",acad:"ac04",hs:"shantadurga",
+  core:"杉塔杜爾迦是果阿最受敬愛的女神之一，名字意為「平靜的杜爾迦」。地方傳說她在濕婆與毗濕奴爭執不下時出面調停，讓兩位大神和好，因此造像常雙手各持一條蛇，分別代表濕婆與毗濕奴。主廟在果阿蓬達附近的卡夫萊姆，是許多孔卡尼語家族的家族神廟。",
+  etym:"Śāntādurgā 由 śānta（平靜）與 Durgā（難以接近的女神）組成。杜爾迦通常是戰鬥的女神，「平靜的杜爾迦」強調的是她的調和與守護。",
+  origin:"杉塔杜爾迦屬於果阿與孔卡納海岸的地方女神信仰，許多家族把她當成家族神（kuladevatā）。神像原本供奉在薩爾塞特地區的克洛辛；十六世紀葡萄牙當局在薩爾塞特拆毀神廟時，信徒把神像移到當時不受葡萄牙統治的蓬達（約 1560 年代，確切年份待核實）。",
+  tradition:"她被視為杜爾迦（帕爾瓦蒂）的和平形象，信徒包括高德・薩拉斯瓦特婆羅門等孔卡尼語社群；許多早已移居孟買、卡納塔克的家族，仍會回到果阿祭拜。",
+  texts:"主要依據地方傳統與口傳，而不是泛印度的梵文經典。被歸入《坎達往世書》的《薩希亞德里篇》（Sahyādri Khaṇḍa）記載了孔卡納地區社群與神祇的傳說（年代與內容待核實）。",
+  myths:"地方傳說：濕婆與毗濕奴的爭鬥讓世界震動，梵天請求女神出面；她一手抓住一位，讓兩人平息下來。另有說法把她和附近的曼蓋什（濕婆）神廟、Mahalasa（摩希尼）神廟連成一個互相關聯的神聖網絡。",
+  family:"被視為濕婆之妻帕爾瓦蒂／杜爾迦的一個形象；在地方信仰中，與曼蓋什（濕婆）關係密切，信徒常把兩座神廟排在同一天朝拜。",
+  forms:"主像為女神，雙手各持一條蛇；節慶時以金銀面具與華麗衣飾裝扮，坐上轎子或神車出巡（zatra）。",
+  appearance:"金色或銀色的面容、華麗的紗麗與首飾，頭戴寶冠；現代海報與月曆畫中，常畫兩條蛇纏在她的手上。",
+  attributes:"兩條蛇（代表毗濕奴與濕婆）、寶冠與首飾；神廟的燈塔與吊燈也常被信徒視為她的象徵。",
+  vahana:"果阿的主像並不以騎獅的形象呈現；作為杜爾迦的一個形象，她和獅子有關，但地方信仰較少強調坐騎（以現場為準）。",
+  thought:"和平不是沒有力量，而是讓互相衝突的力量回到平衡。這位女神也表現了果阿宗教的一個特色：濕婆派與毗濕奴派的神廟比鄰而居，形成彼此相連的家族神網絡。",
+  worship:"卡夫萊姆神廟有早晚的禮拜（āratī），每年的節慶包括神像乘轎出巡（zatra）。進入神殿要脫鞋，穿著遮肩過膝的衣物。",
+  art:"果阿神廟的獨特建築：多層燈塔（dīpastambha）、紅瓦屋頂、羅馬式拱窗、巴洛克風格的大廳與水晶吊燈，融合了印度、葡萄牙與伊斯蘭的元素。",
+  temples:"果阿蓬達卡夫萊姆杉塔杜爾迦神廟（現存主體約建於十八世紀初，由馬拉塔君主沙胡的大臣出資，細節待核實）；果阿各地還有多座分廟。",
+  trip:"果阿度假期間（3/8–3/16）如果想看神廟，蓬達地區的杉塔杜爾迦、曼蓋什與 Mahalasa 三座神廟距離不遠，可以排在同一天；度假期間不強制安排。神像區通常不能拍照。",
+  reflection:"杉塔杜爾迦的力量不是打敗誰，而是讓兩位大神重新坐下來。果阿是這趟旅程的休息站：此刻的你，心裡有沒有兩個互相拉扯的聲音？也許今天可以讓它們和好。",
+  points:["果阿最受敬愛的女神之一","名字意為「平靜的杜爾迦」","地方傳說：調停濕婆與毗濕奴","雙手各持一條蛇","許多孔卡尼語家族的家族神","十六世紀神像從薩爾塞特移到蓬達（年份待核實）","神廟融合印度、葡萄牙與伊斯蘭元素","燈塔是果阿神廟的特色","度假期間不強制安排"],
+  refs:[["Alexander Henn","Hindu-Catholic Encounters in Goa: Religion, Colonialism, and Modernity（Indiana University Press, 2014）","","學術專書",""],["Paul Axelrod & Michelle A. Fuerch","Flight of the Deities: Hindu Resistance in Portuguese Goa（Modern Asian Studies 30, 1996）","","學術論文",""],["Goa Tourism","Shri Shantadurga Temple, Kavlem（官方旅遊資料）","","官方資料",""]],
+  more:["dp:durga","dp:parvati","dp:shiva","dp:vishnu"],
+  qs:[["女神手上的兩條蛇代表什麼？","What do the two serpents in the goddess's hands represent?"],["神殿裡可以拍照嗎？","May we take photos inside the shrine?"],["這座神廟是什麼時候搬到這裡的？","When was this temple moved here from its original site?"]]}
+});
+Object.assign(HOTSPOTS,{
+ nataraja:{title:"舞王形象知識熱點",short:["火焰環","手鼓","火焰","無畏印","象鼻手勢","飛揚的髮","恆河小像","侏儒"],items:[["火焰環","圍繞全身，常被解釋為宇宙或時間的循環。"],["手鼓","沙漏形的鼓：創造的節奏。"],["火焰","左上手托著：毀滅與轉化。"],["無畏印","右下手：不要害怕。"],["象鼻手勢","左下手指向抬起的腳：解脫之道。"],["飛揚的髮","舞動的力量讓髮絲向兩側展開。"],["恆河小像","髮間的女神：濕婆以頭髮承接恆河。"],["侏儒","阿帕斯瑪拉：被踩住的無知與健忘。"]]},
+ ardhanari:{title:"半女自在天形象知識熱點",short:["髮髻與新月","女性髮飾","兩種耳環","胸部","虎皮裙","絲質長裙","三叉戟","鏡子"],items:[["髮髻與新月","右半：濕婆的苦行者髮髻。"],["女性髮飾","左半：女神精緻的髮型與寶冠。"],["兩種耳環","左右常不相同，是辨認的線索。"],["胸部","左半是豐滿的女性胸部。"],["虎皮裙","右半：濕婆的虎皮短裙。"],["絲質長裙","左半：女神的長裙與腳鐲。"],["三叉戟","濕婆的武器與三種力量。"],["鏡子","女神手持鏡子或蓮花。"]]},
+ shantadurga:{title:"杉塔杜爾迦知識熱點",short:["寶冠","左手的蛇","右手的蛇","面容","紗麗","首飾","燈塔","拱窗"],items:[["寶冠","女王般的冠冕。"],["左手的蛇","代表其中一位大神（傳說為濕婆或毗濕奴）。"],["右手的蛇","代表另一位大神：被她調和的兩股力量。"],["面容","節慶時以金銀面具裝扮。"],["紗麗","華麗的絲質紗麗。"],["首飾","信徒供奉的金飾。"],["燈塔","果阿神廟前的多層燈塔，節慶時點滿油燈。"],["拱窗","受葡萄牙建築影響的羅馬式拱窗。"]]}
+});
+Object.assign(HS_CENTER,{
+ nataraja:'<circle cx="200" cy="200" r="58" fill="#F3E2C4"/><circle cx="200" cy="196" r="48" fill="none" stroke="#E9913D" stroke-width="5" stroke-dasharray="6 5"/><circle cx="200" cy="168" r="11" fill="#5B6B8C"/><path d="M200 180 v30" stroke="#5B6B8C" stroke-width="8" stroke-linecap="round"/><path d="M200 186 l-26 -16 M200 186 l26 -16 M200 194 l-24 8 M200 194 l20 14" stroke="#5B6B8C" stroke-width="5" stroke-linecap="round"/><path d="M200 210 l-10 30 M200 210 l24 6 l8 -14" stroke="#5B6B8C" stroke-width="6" stroke-linecap="round" fill="none"/><ellipse cx="190" cy="244" rx="14" ry="5" fill="#7A5434"/><path d="M226 166 q4 -10 0 -16 q-6 8 0 16" fill="#E9913D"/>',
+ ardhanari:'<circle cx="200" cy="200" r="58" fill="#F3E2C4"/><path d="M200 150 a14 14 0 0 0 0 28z" fill="#5B6B8C"/><path d="M200 150 a14 14 0 0 1 0 28z" fill="#E59AA8"/><path d="M200 178 h-20 l-6 64 h26z" fill="#5B6B8C"/><path d="M200 178 h22 q12 30 4 64 h-26z" fill="#E59AA8"/><path d="M196 144 q-8 -8 -2 -14" stroke="#E7AB45" stroke-width="3" fill="none"/><path d="M174 186 v-30 M168 160 l6 -8 l6 8" stroke="#8A6E2B" stroke-width="3" fill="none"/><circle cx="232" cy="200" r="6" fill="none" stroke="#B54708" stroke-width="2.5"/>',
+ shantadurga:'<circle cx="200" cy="200" r="58" fill="#F3E2C4"/><path d="M184 150 l8 -12 l8 8 l8 -8 l8 12z" fill="#E7AB45"/><circle cx="200" cy="168" r="14" fill="#E7C27A"/><path d="M178 240 q22 -72 44 0z" fill="#B5302A"/><path d="M170 196 q-14 -10 -6 -24 q8 6 4 14 q-4 6 2 10" stroke="#3E7D4E" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M230 196 q14 -10 6 -24 q-8 6 -4 14 q4 6 -2 10" stroke="#3E7D4E" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M178 196 h-8 M222 196 h8" stroke="#E7C27A" stroke-width="5" stroke-linecap="round"/>'
+});
+KDB_EDGES.push(["kn:nataraja","kn:shiva"],["kn:ardhanari","kn:parvati"],["kn:ardhanari","kn:shakti"],["kn:shantadurga","pla:shantadurga"],["kn:shantadurga","pla:mangueshi"],["kn:shantadurga","kn:durga"],["kn:shantadurga","kn:templemove"]); KDB=null;
+(function(){ const add=(id,arr)=>{ const a=ACADEMIES.find(x=>x.id===id); if(a) arr.forEach(r=>{ if(!a.items.includes(r)) a.items.push(r); }); };
+  add("ac03",["dp:nataraja"]); add("ac04",["dp:ardhanari","dp:shantadurga"]); add("ac09",["dp:shantadurga"]); })();
+if(typeof V81M_N!=="undefined"){ if(V81M_N.nataraja) V81M_N.nataraja[1]="deity:nataraja"; if(V81M_N.ardhanari) V81M_N.ardhanari[1]="deity:ardhanari"; }
