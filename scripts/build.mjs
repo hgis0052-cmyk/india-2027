@@ -2,7 +2,7 @@
 // npm run build:full   → build-private/index.html：完整版，含私人資料，只在本機，不部署
 import fs from 'fs'; import path from 'path'; import crypto from 'crypto';
 import { ROOT, assembleFull } from './assemble.mjs';
-import { scanDir } from './check-private.mjs';
+import { scanDir, hasKey } from './check-private.mjs';
 const full = process.argv.includes('--full');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 if (full) {
@@ -16,9 +16,26 @@ if (full) {
     console.log('與舊版（V9.0-b1）逐位元組相同');
   }
 } else {
+  // 公開版：登入外殼＋不含私人內容的程式（私人內容登入後才從資料庫下載）
   const out = path.join(ROOT, 'dist'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
   fs.cpSync(path.join(ROOT, 'public'), out, { recursive: true });
-  const found = scanDir(out);
+  const tpl = fs.readFileSync(path.join(ROOT, 'src/template.html'), 'utf8');
+  const TAG = '<script>@@APP@@</script>';
+  if (tpl.split(TAG).length !== 2) throw new Error('template.html 需要剛好一個 ' + TAG);
+  const index = tpl.replace('<head>', '<head>\n<meta name="robots" content="noindex, nofollow">')
+    .replace(TAG, '<script src="/config.js"></script>\n<script src="/vendor/supabase.js"></script>\n<script src="/boot.js"></script>');
+  fs.writeFileSync(path.join(out, 'index.html'), index);
+  const order = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/app/order.json'), 'utf8'));
+  fs.writeFileSync(path.join(out, 'app-public.txt'), order.map(f => fs.readFileSync(path.join(ROOT, 'src/app', f), 'utf8')).join(''));
+  fs.copyFileSync(path.join(ROOT, 'src/app/private-layout.json'), path.join(out, 'private-layout.json'));
+  fs.copyFileSync(path.join(ROOT, 'src/boot/boot.js'), path.join(out, 'boot.js'));
+  fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(out, 'vendor/supabase.js'));
+  const cfg = { url: process.env.SUPABASE_URL || '', key: process.env.SUPABASE_PUBLISHABLE_KEY || '', env: process.env.VERCEL_ENV || 'local' };
+  if (cfg.key && !/^sb_publishable_|^eyJ/.test(cfg.key)) throw new Error('SUPABASE_PUBLISHABLE_KEY 看起來不是可公開金鑰，停止建置');
+  if (/sb_secret_|service_role/.test(cfg.key)) throw new Error('不可以把秘密金鑰放進網頁');
+  fs.writeFileSync(path.join(out, 'config.js'), 'window.JZ_CONFIG=' + JSON.stringify(cfg) + ';\n');
+  const found = scanDir(out, { allowPlaceholders: true });
   if (found.length) { console.error('公開版含私人資料，停止建置：'); found.forEach(f => console.error(' -', f)); process.exit(1); }
-  console.log('公開版：dist/（' + fs.readdirSync(out).length + ' 個檔案），私人資料檢查通過');
+  console.log('公開版：dist/（' + fs.readdirSync(out).length + ' 個項目，資料庫：' + (cfg.url ? cfg.env : '未設定') + '），私人資料檢查通過' + (hasKey ? '' : '（沒有密鑰，略過私人字串比對）'));
 }

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:full": "node scripts/build.mjs --full --verify",
-    "check:private": "node scripts/check-private.mjs . --source && node scripts/check-private.mjs dist",
+    "check:private": "node scripts/check-private.mjs . --source && node scripts/check-private.mjs dist --source",
     "sql:bundle": "node scripts/bundle-sql.mjs",
     "test:db": "node tests/db/run.mjs",
     "test": "npm run build && npm run check:private && node scripts/bundle-sql.mjs --check && npm run test:guard && npm run test:db",
@@ -20,5 +20,8 @@
   "type": "module",
   "engines": {
     "node": "22.x"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0"
   }
 }

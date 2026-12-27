@@ -2,7 +2,7 @@
 
 兩人私用的旅行 App。V9.0 起從單一 HTML 改為：程式在這個倉庫、部署在 Vercel、資料在 Supabase（需要登入）。
 
-- 正式網址：https://india-2027.vercel.app（目前是「建置中」頁面）
+- 正式網址：https://india-2027.vercel.app（登入後才載入 App；目前是試用版，資料還不會同步）
 - 這個倉庫是公開的，所以任何私人資料都不能放進來；CI 與 Vercel 建置都會自動檢查。
 
 ## 最重要的規則
@@ -20,12 +20,15 @@
 | `src/app/base/` | 原本單一頁面的基礎程式，依區段分檔（57 個） |
 | `src/app/modules/` | V8.0 之後的功能模組（52 個） |
 | `src/app/init.js` | 啟動程式 |
-| `public/` | 公開部署的內容（目前是「建置中」頁面） |
+| `src/boot/boot.js` | 雲端版啟動程式：登入、讀取空間、下載私人內容、組合並執行 App、第一次匯入 |
+| `src/app/private-layout.json` | 每段私人內容的長度（不含內容），匯入時用來從舊版離線檔切出私人內容 |
+| `public/` | 其他公開靜態檔（robots.txt） |
 | `supabase/migrations/` | 資料庫結構與權限規則 |
 | `supabase/setup-all.sql` | 上面兩個檔的合併版，給 SQL Editor 一次貼上 |
 | `supabase/seed/bootstrap.sql` | 建立兩人身分與三個空間（只執行一次） |
 | `scripts/` | 建置、組裝、私人資料檢查 |
-| `tests/db/` | 資料庫權限與同步規則測試（本機 PostgreSQL） |
+| `tests/db/` | 資料庫權限與同步規則測試（本機 PostgreSQL）；`remote-check.sql` 給真正的專案用 |
+| `tests/e2e/` | 登入與載入的瀏覽器測試（模擬 Supabase） |
 | `tools/` | 一次性工具：從舊版單一 HTML 拆出程式 |
 | `docs/` | 設定、資料庫、私人資料說明 |
 
@@ -41,3 +44,12 @@
 | `npm run sql:bundle` | 重新產生 `supabase/setup-all.sql` |
 
 設定步驟見 [docs/SETUP.md](docs/SETUP.md)，資料庫說明見 [docs/DATABASE.md](docs/DATABASE.md)。
+
+## 雲端版怎麼運作
+
+1. 打開網址只會下載公開的東西：登入畫面、App 的公開程式（`app-public.txt`，私人內容的位置只有標記）、Supabase 程式庫。
+2. 登入後讀取兩人的空間，從共同空間下載私人內容（`content:code`、`content:token`），填回標記的位置，再執行 App。
+3. 第一次使用時，管理員選擇舊版離線檔 `JunDa_ZiDa_INDIA_2027_V9.0_b1.html`：App 先比對 SHA-256 確認是正確的檔案，再依 `private-layout.json` 的長度切出私人內容，存進資料庫（只有管理員能寫入 `content:` 類別）。
+4. 組回的程式和舊版逐字相同（`tests/e2e/boot_test.py` 的 A6 會檢查）。
+
+瀏覽器測試：`SUPABASE_URL=https://mock.supabase.co SUPABASE_PUBLISHABLE_KEY=sb_publishable_test npm run build && python3 tests/e2e/boot_test.py dist <V9.0-b1 離線版> private`
