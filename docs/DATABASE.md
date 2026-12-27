@@ -48,4 +48,8 @@
 
 `npm run test:db` 在本機的 PostgreSQL（PGlite）上套用遷移檔，模擬均大、姿大、一個不在任何空間的帳號與未登入，檢查 64 項：讀寫權限、版本與衝突、不能直接改表或刪除、刪除可復原、管理內容權限、序號下載、私人檔案路徑、外鍵不會連帶刪除。
 
-本機用的 auth 與 storage 是模擬的（`tests/db/supabase-shim.sql`）。真正的 Supabase 專案建立後，V9-3 會在測試環境再跑一次同樣的檢查。
+本機用的 auth 與 storage 是模擬的（`tests/db/supabase-shim.sql`）。
+
+真正的 Supabase 專案用 `tests/db/remote-check.sql` 檢查：在一個交易裡建立臨時測試帳號與空間，檢查 21 項（未登入、兩人互相、外人、版本與衝突、直接改表、私人檔案），最後以錯誤訊息回報結果並整個復原，不留下任何資料。只能在還沒初始化的專案上執行（已有空間時會自動略過）。2026-12-27 在測試與正式專案各跑一次：21 項全部通過。
+
+Supabase 安全建議中「登入者可以呼叫 SECURITY DEFINER 函式」的提醒是刻意的：`save_record` 等寫入函式就是給登入者用的，函式內部會檢查空間成員資格；`is_member`、`is_admin` 只回答登入者自己的身分。

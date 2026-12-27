@@ -19,6 +19,8 @@ create table public.files (
   check (path like space_id::text || '/' || id::text || '/%')
 );
 alter table public.files enable row level security;
+-- Supabase 預設會把新表的全部權限給 anon 與 authenticated；先收回，再只開放需要的
+revoke all on public.files from anon, authenticated;
 create policy read_files on public.files for select to authenticated using (public.is_member(space_id));
 create policy add_files on public.files for insert to authenticated
   with check (public.is_member(space_id) and created_by = auth.uid());
@@ -72,6 +74,7 @@ create table public.app_versions (
   deployed_at timestamptz not null default now(),
   notes text
 );
+revoke all on public.backups, public.migration_runs, public.app_versions from anon, authenticated;
 alter table public.backups enable row level security;
 alter table public.migration_runs enable row level security;
 alter table public.app_versions enable row level security;

@@ -1,4 +1,4 @@
--- 自動產生，請勿手改。來源：20261227000100_core.sql、20261227000200_files_admin.sql
+-- 自動產生，請勿手改。來源：20261227000100_core.sql、20261227000200_files_admin.sql、20261227000300_hardening.sql
 -- 在 Supabase 後台 → SQL Editor 貼上全部內容後按 Run；只需要執行一次。
 
 -- ===== 20261227000100_core.sql =====
@@ -270,6 +270,8 @@ create table public.files (
   check (path like space_id::text || '/' || id::text || '/%')
 );
 alter table public.files enable row level security;
+-- Supabase 預設會把新表的全部權限給 anon 與 authenticated；先收回，再只開放需要的
+revoke all on public.files from anon, authenticated;
 create policy read_files on public.files for select to authenticated using (public.is_member(space_id));
 create policy add_files on public.files for insert to authenticated
   with check (public.is_member(space_id) and created_by = auth.uid());
@@ -323,6 +325,7 @@ create table public.app_versions (
   deployed_at timestamptz not null default now(),
   notes text
 );
+revoke all on public.backups, public.migration_runs, public.app_versions from anon, authenticated;
 alter table public.backups enable row level security;
 alter table public.migration_runs enable row level security;
 alter table public.app_versions enable row level security;
@@ -367,3 +370,8 @@ end $$;
 revoke execute on function public.bootstrap_trip(text, text, boolean) from public, anon, authenticated;
 revoke execute on function public.set_file_deleted(uuid, boolean) from public, anon;
 grant execute on function public.set_file_deleted(uuid, boolean) to authenticated;
+
+-- ===== 20261227000300_hardening.sql =====
+-- 依 Supabase 安全建議：固定 try_uuid 的 search_path
+-- （save_record 等寫入函式開放給登入者呼叫是刻意的設計：函式內部會檢查空間成員資格）
+alter function public.try_uuid(text) set search_path = '';
