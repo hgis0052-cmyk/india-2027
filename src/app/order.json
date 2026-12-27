@@ -108,5 +108,6 @@
  "modules/u86_learn.js",
  "modules/u87_flowbook.js",
  "modules/u91_v9export.js",
+ "modules/v92_quickbar.js",
  "init.js"
 ]

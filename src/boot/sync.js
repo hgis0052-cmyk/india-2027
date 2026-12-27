@@ -583,7 +583,7 @@
     }
     // 資料安全中心原本的「雲端保存」是舊網站（Claude Artifact）的功能，這裡改成顯示帳號同步的狀態
     try {
-      window.v80CloudShort = function () { return '☁ ' + status().short; };
+      window.v80CloudShort = function () { return ''; }; // 雲端狀態已在最上面那條顯示，標題列不再重複，讓標題完整顯示
       window.v80CloudLong = function () { return status().long; };
       window.v80CloudCard = function () {
         return '<div class="card" id="v80CloudCard"><h3>雲端同步（帳號登入）</h3><p style="font-size:14px;line-height:1.8">狀態：<strong>' + esc(status().long) + '</strong></p>'

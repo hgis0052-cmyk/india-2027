@@ -77,7 +77,9 @@ try:
     full = re.sub(r'<script>var V85_EMB=[\s\S]*?</script>\n', '', open(OFFLINE, encoding='utf-8').read(), count=1)
     legacy_js = full[full.index('>', full.index('<script')) + 1: full.rindex('</script>')]
     got = pj.evaluate("[...document.body.querySelectorAll('script')].filter(s=>!s.src).map(s=>s.textContent).sort((a,b)=>b.length-a.length)[0]")
-    ck('A3 組回的 App 程式和舊版逐字相同', got == legacy_js)
+    # 公開程式之後會持續更新，所以不再要求整份和舊版相同；改為確認每一段私人內容都逐字放回去了
+    miss = [k for k, v in priv_code.items() if v not in got] + [k for k, v in priv_tok.items() if v not in got]
+    ck('A3 組回的 App 含有全部私人內容（%d 段＋%d 個字串，逐字）' % (len(priv_code), len(priv_tok)), not miss and len(got) > 0.9 * len(legacy_js), miss[:5])
     pj.wait_for_function("document.getElementById('jzSyncTxt').textContent.includes('已同步')", timeout=20000)
     ck('A4 同步狀態列：顯示登入者與狀態', pj.is_visible('#jzSync') and '均大' in pj.inner_text('#jzSync') and '已同步' in text(pj), pj.inner_text('#jzSync'))
     ck('A5 均大第一次開啟：這台裝置的資料上傳到雲端', sql("select count(*)::int n from records where collection like 'st:%'")[0]['n'] > 20)
@@ -222,7 +224,22 @@ try:
     # 資料安全中心、畫面
     pj.evaluate("document.getElementById('v80SaveBadge').click()"); pj.wait_for_timeout(500)
     ck('U1 資料安全中心改成顯示帳號同步狀態', '雲端同步（帳號登入）' in pj.inner_text('body') and '需用 Artifact 連結' not in pj.inner_text('#v80CloudCard'))
-    ck('U2 標題列的儲存狀態也顯示雲端狀態', '☁' in pj.inner_text('#v80SaveBadge'))
+    ck('U2 雲端狀態只顯示一次（標題列的「已儲存」隱藏，同步列顯示「已同步」）', pj.evaluate("document.getElementById('v80SaveBadge').hidden") and '已同步' in pj.inner_text('#jzSync'))
+    ck('U4 首頁倒數和行前準備中心用同一個日期（出發前＝台灣日期）', pj.evaluate("todayIndia()===pToday() && todayIndia()===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})"))
+    # 首頁快速按鈕
+    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
+    qb = pj.evaluate("[...document.querySelectorAll('#v-home .v92-q > span')].map(b=>b.textContent.trim())")
+    ck('Q1 首頁有四個快速按鈕', qb == ['記一筆', '拍照', '今天行程', '緊急'], qb)
+    pj.click('.v92-q[data-v80go="itin"]'); pj.wait_for_timeout(500)
+    ck('Q2 「今天行程」打開行程頁', pj.evaluate("document.querySelector('.view.active').id") == 'v-itin')
+    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400); pj.click('.v92-q[data-sub="emergency"]'); pj.wait_for_timeout(500)
+    ck('Q3 「緊急」打開緊急求助頁', '緊急' in pj.inner_text('#v-sub'))
+    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400); pj.click('.v92-q[data-v81quick="expense"]'); pj.wait_for_timeout(600)
+    ck('Q4 「記一筆」打開花費表單', pj.evaluate("(()=>{const f=[...document.querySelectorAll('#v-sub input,#v-sub button')].find(e=>/記一筆/.test(e.textContent||'')); return !!f && f.getBoundingClientRect().top < innerHeight;})()"))
+    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
+    with pj.expect_file_chooser(timeout=3000) as fc: pj.click('.v92-q[data-v81quick="photo"]')
+    ck('Q5 「拍照」打開相機／選照片', fc.value is not None)
+    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
     # ===== 四、公開模式（不用登入） =====

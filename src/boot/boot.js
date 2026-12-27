@@ -176,8 +176,9 @@
     loading('正在載入 App…');
     return Promise.all([getPublic(), loadContent()]).then(function (a) {
       var c = a[1], need = neededIds();
-      var missing = need.code.filter(function (id) { return typeof c.code[id] !== 'string' || c.code[id].length !== layout.length[id]; })
-        .concat(need.token.filter(function (id) { return typeof c.token[id] !== 'string' || c.token[id].length !== layout.length[id]; }));
+      // 私人內容之後可能更新（例如修正星盤、補行程），所以只檢查每一段都在，不再比對舊版長度
+      var missing = need.code.filter(function (id) { return typeof c.code[id] !== 'string' || !c.code[id].length; })
+        .concat(need.token.filter(function (id) { return typeof c.token[id] !== 'string' || !c.token[id].length; }));
       if (missing.length) {
         if (ctx.profile.is_admin) { importScreen(); return; }
         message('私人內容還沒匯入', '私人內容要由管理員先匯入一次。請均大登入完成匯入後，再按「再試一次」。', [['retry', '再試一次'], ['logout', '登出']]); return;
@@ -225,18 +226,15 @@
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
   }
   function stripEmbedded(t) { return t.replace(/<script>var V85_EMB=[\s\S]*?<\/script>\n/, ''); }
-  function extract(J) {
-    var out = { code: {}, token: {} }, pi = 0, ji = 0, m; RE.lastIndex = 0;
-    while ((m = RE.exec(publicText))) {
-      var seg = publicText.slice(pi, m.index);
-      if (J.substr(ji, seg.length) !== seg) throw new Error('檔案內容和這個版本的程式對不起來');
-      ji += seg.length;
-      var id = m[1] || m[2], len = layout.length[id]; if (typeof len !== 'number') throw new Error('缺少長度資訊：' + id);
-      var val = J.substr(ji, len);
-      if (m[1]) out.code[id] = val; else { if (out.token[id] !== undefined && out.token[id] !== val) throw new Error('私人字串前後不一致'); out.token[id] = val; }
-      ji += len; pi = RE.lastIndex;
-    }
-    if (J.slice(ji) !== publicText.slice(pi)) throw new Error('檔案結尾和這個版本的程式對不起來');
+  function extract(J) { // 依位置表直接切出（檔案已用 SHA-256 確認是 V9.0-b1，位置一定正確）
+    var out = { code: {}, token: {} }, need = neededIds();
+    if (!layout.at) throw new Error('缺少位置資訊');
+    need.code.concat(need.token).forEach(function (id) {
+      var at = layout.at[id], len = layout.length[id];
+      if (typeof at !== 'number' || typeof len !== 'number') throw new Error('缺少位置資訊：' + id);
+      var val = J.substr(at, len); if (val.length !== len) throw new Error('檔案太短：' + id);
+      if (/^t\d+$/.test(id)) out.token[id] = val; else out.code[id] = val;
+    });
     return out;
   }
   function importFile(file) {
