@@ -98,7 +98,7 @@
     C.apply(target, nr); flat[rid] = nr;
   }
   async function pullInto(target) {
-    var flat = C.flatten(target, me).recs, changed = false, slugs = [me, 'shared'];
+    var flat = C.flatten(target, me).recs, changed = false, slugs = me === '*' ? ['jun', 'zi', 'shared'] : [me, 'shared'];
     for (var i = 0; i < slugs.length; i++) {
       var slug = slugs[i], id = spaceId[slug]; if (!id) continue;
       var last = stageKv['seq:' + slug] != null ? stageKv['seq:' + slug] : (kv['seq:' + slug] || 0);
@@ -125,7 +125,8 @@
     });
     Object.keys(base).forEach(function (rid) {
       var b = base[rid]; if (b.del || flat[rid] || conf[rid]) return;
-      if (b.space !== me && b.space !== 'shared') return;
+      if (me !== '*' && b.space !== me && b.space !== 'shared') return;
+      if (me === '*' && C.MINE[C.fieldOf(b.col)]) return;
       out.push({ rid: rid, rec: { space: b.space, col: b.col, key: b.key, data: b.d }, del: true, base: b.v });
     });
     return out;
@@ -446,7 +447,7 @@
     var s = status(), off = !online(), busy = !!st.busy || st.running;
     var h = '<div class="jz-sheet"><div class="jz-hd"><h2 id="jzSyncH">雲端同步</h2><button type="button" data-jz="close">關閉</button></div>'
       + '<div class="jz-st ' + s.cls + '" role="status">' + esc(s.long) + '</div>'
-      + (cloud.guest ? '<p class="jz-note">網站目前是公開的，這支手機沒有登入，使用的是「' + esc(cloud.profile.display_name) + '」的資料。知道網址的人都能看到和修改內容；刪除的資料可以復原。</p>' : '')
+      + (cloud.guest ? '<p class="jz-note">網站目前是公開的，這支手機沒有登入' + (me === '*' ? '，也沒有指定是誰（訪客）：兩人的內容都看得到、也能修改；閱讀進度與畫重點只存在這支手機。按「換人」可以指定均大或姿大。' : '，使用的是「' + esc(cloud.profile.display_name) + '」的資料。') + '知道網址的人都能看到和修改內容；刪除的資料可以復原。</p>' : '')
       + '<dl><dt>' + (cloud.guest ? '這支手機是' : '登入帳號') + '</dt><dd>' + esc(cloud.profile.display_name) + '</dd><dt>最後同步</dt><dd>' + (st.lastOk ? esc(mdhm(st.lastOk)) : '尚未同步') + '</dd>'
       + '<dt>待上傳</dt><dd>' + (st.pending || 0) + ' 筆</dd><dt>需合併</dt><dd>' + Object.keys(conf).length + ' 筆</dd></dl>'
       + '<div class="jz-row"><button type="button" class="pri" data-jz="now"' + (off || busy ? ' disabled' : '') + '>' + (st.running ? '同步中…' : '立即同步') + '</button></div>'
@@ -562,8 +563,8 @@
     try {
       stage = {}; stageKv = {};
       var changed = await pullInto(obj);
-      if (changed || (raw && !obj.whoV81)) {
-        if (!obj.whoV81) obj.whoV81 = me;
+      if (changed || (raw && !obj.whoV81 && me !== '*')) {
+        if (!obj.whoV81 && me !== '*') obj.whoV81 = me;
         if (!writeLocal(obj)) { stage = {}; stageKv = {}; st.error = '這台裝置儲存空間不足，雲端資料先不套用'; return; }
       }
       commitStage(); st.lastOk = nowIso(); kv.lastOk = st.lastOk; dirty.kv.lastOk = st.lastOk;

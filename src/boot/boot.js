@@ -49,7 +49,7 @@
   }
   function act(a) { if (a === 'retry') afterLogin(); else if (a === 'logout') logout(); else if (a === 'login') showLogin(); else if (a === 'guest') guestStart(); }
   var PERSON_KEY = 'jz-guest-person', publicOn = false;
-  var PNAME = { jun: '均大', zi: '姿大' };
+  var PNAME = { jun: '均大', zi: '姿大', '*': '訪客' }, PICK_KEY = 'jz-pick-person';
 
   function showLogin(err) {
     card(head('私人雲端版・請登入')
@@ -106,28 +106,31 @@
         var shared = (sp.data || []).filter(function (x) { return x.slug === 'shared'; })[0];
         var prof = p.data, guest = false;
         if (!shared && s.user.is_anonymous) { sb.auth.signOut().then(function () { showLogin('網站已改回需要登入，請用帳號登入。'); }, function () { showLogin(); }); return; }
-        if (!prof && shared && (s.user.is_anonymous || publicOn)) { // 公開模式：不用登入，選這支手機是誰在用
-          var who = null; try { who = localStorage.getItem(PERSON_KEY); } catch (e) {}
-          if (who !== 'jun' && who !== 'zi') { pickPerson(); return; }
+        if (!prof && shared && (s.user.is_anonymous || publicOn)) { // 公開模式：不用登入，直接進入；按「換人」才選是誰
+          var who = null, pick = false;
+          try { who = localStorage.getItem(PERSON_KEY); pick = sessionStorage.getItem(PICK_KEY) === '1'; } catch (e) {}
+          if (pick) { pickPerson(); return; }
+          if (who !== 'jun' && who !== 'zi') who = '*';
           prof = { person: who, display_name: PNAME[who], is_admin: false, guest: true }; guest = true;
         }
         if (!prof || !shared) { message('這個帳號還沒有加入旅行', '這個帳號登入成功，但還沒有被加入你們的旅行空間。請管理員在資料庫完成設定。', [['logout', '登出']]); return; }
         ctx = { user: s.user, profile: prof, spaces: sp.data, shared: shared };
         window.JZ_CLOUD = { sb: sb, user: s.user, profile: prof, spaces: sp.data, shared: shared, env: CFG.env || '', device: deviceId(),
-          cacheId: guest ? s.user.id + '-' + prof.person : s.user.id, guest: guest,
-          switchPerson: function () { try { localStorage.removeItem(PERSON_KEY); } catch (e) {} location.reload(); },
+          cacheId: guest ? s.user.id + '-' + (prof.person === '*' ? 'all' : prof.person) : s.user.id, guest: guest,
+          switchPerson: function () { try { sessionStorage.setItem(PICK_KEY, '1'); } catch (e) {} location.reload(); },
           logout: function () { if (!box) mount(); logout(); } };
         return loadApp();
       });
     }).catch(function (e) { message('讀取失敗', '暫時讀不到資料：' + ((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
   }
   function pickPerson() {
-    card(head('私人雲端版') + '<h2>這支手機是誰在用？</h2><p>不用登入。選一次，這支手機會記住；之後可以在最上面那條按「換人」。</p>'
+    card(head('私人雲端版') + '<h2>這支手機是誰在用？</h2><p>不用登入。選一次，這支手機會記住；之後可以在最上面那條按「換人」再改。</p>'
       + '<button type="button" class="jz-btn" data-person="jun">均大</button><button type="button" class="jz-btn" data-person="zi">姿大</button>'
+      + '<button type="button" class="jz-btn sec" data-person="*">訪客（不指定）</button>'
       + '<p class="jz-note">網站目前是公開的：知道網址的人都能看到和修改內容（刪除的資料可以復原）。</p>'
       + '<button type="button" class="jz-btn sec" data-act="login">改用帳號登入</button>');
-    box.querySelectorAll('[data-person]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem(PERSON_KEY, b.getAttribute('data-person')); } catch (e) {} afterLogin(); }); });
-    box.querySelector('[data-act=login]').addEventListener('click', function () { sb.auth.signOut().then(function () { showLogin(); }, function () { showLogin(); }); });
+    box.querySelectorAll('[data-person]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem(PERSON_KEY, b.getAttribute('data-person')); sessionStorage.removeItem(PICK_KEY); } catch (e) {} afterLogin(); }); });
+    box.querySelector('[data-act=login]').addEventListener('click', function () { try { sessionStorage.removeItem(PICK_KEY); } catch (e) {} sb.auth.signOut().then(function () { showLogin(); }, function () { showLogin(); }); });
   }
   function checkPublic() {
     return sb.from('app_settings').select('value').eq('key', 'public_mode').maybeSingle()

@@ -103,5 +103,9 @@ const RV = C.flatten({ readV81: { recent: ['x'], pos: { a: 300 }, fav: { a: true
 ck('閱讀捲動位置與最近頁面只留在這台裝置，書籤會同步', Object.values(RV.recs).length === 1 && Object.values(RV.recs)[0].key === 'fav');
 const RT = { readV81: { recent: [], pos: { a: 1 }, fav: {} } }; C.apply(RT, { space: 'jun', col: 'st:read_v81', key: 'pos', data: { v: { a: 999 } } });
 ck('雲端來的資料不會改掉這台裝置的閱讀位置', RT.readV81.pos.a === 1);
+// 8. 公開模式的訪客（不指定是誰）
+const G = C.flatten(S, '*');
+ck('訪客：兩人的日誌都會同步到各自的空間，沒有「對方的私人紀錄」', G.foreign === 0 && Object.values(G.recs).some(r => r.space === 'zi' && r.data.v === '姿大的流日') && Object.values(G.recs).some(r => r.space === 'jun' && r.data.v === '均大的流日'));
+ck('訪客：閱讀進度、畫重點只留在這台裝置', !Object.values(G.recs).some(r => /highlights|read_prog|book_v81/.test(r.col) && r.space !== 'jun' && r.space !== 'zi') && !Object.values(G.recs).some(r => r.col === 'st:highlights'));
 console.log(`\n${fail} fail / ${pass + fail}`);
 process.exit(fail ? 1 : 0);

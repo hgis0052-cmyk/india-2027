@@ -51,8 +51,9 @@
   function kindOf(f) { return LOCAL[f] ? 'local' : PERSON1[f] ? 'person1' : PERSON2[f] ? 'person2' : LIST[f] ? 'list' : WHOLE[f] ? 'whole' : 'auto'; }
 
   // STATE → 紀錄 ---------------------------------------------------------------
+  // me：'jun'、'zi'，或 '*'＝公開模式的訪客（不指定是誰：兩人的內容都能讀寫，個人的閱讀進度只留在這台裝置）
   function flatten(st, me) {
-    var recs = {}, foreign = 0, skipped = [];
+    var recs = {}, foreign = 0, skipped = [], ALL = me === '*';
     function add(space, f, key, data) {
       var col = colOf(f); if (!col) { if (skipped.indexOf(f) < 0) skipped.push(f); return; }
       var k = String(key);
@@ -66,7 +67,7 @@
         if (!isObj(val)) return;
         Object.keys(val).forEach(function (sub) {
           var sp = subSpace(sub), inner = val[sub];
-          if (sp !== 'shared' && sp !== me) { if (isObj(inner)) Object.keys(inner).forEach(function (k) { if (!isEmpty(inner[k])) foreign++; }); else if (!isEmpty(inner)) foreign++; return; }
+          if (!ALL && sp !== 'shared' && sp !== me) { if (isObj(inner)) Object.keys(inner).forEach(function (k) { if (!isEmpty(inner[k])) foreign++; }); else if (!isEmpty(inner)) foreign++; return; }
           var pre = STD1[sub] ? '' : sub + '/';
           if (isObj(inner)) Object.keys(inner).forEach(function (k) { if (!isEmpty(inner[k])) add(sp, f, pre + k, { v: inner[k], p: sub }); });
           else if (!isEmpty(inner)) add(sp, f, pre + '#', { v: inner, p: sub });
@@ -80,12 +81,13 @@
           Object.keys(o).forEach(function (sub) {
             var sp = subSpace(sub === 'joint' ? 'shared' : sub);
             if (isEmpty(o[sub])) return;
-            if (sp !== 'shared' && sp !== me) { foreign++; return; }
+            if (!ALL && sp !== 'shared' && sp !== me) { foreign++; return; }
             add(sp, f, (STD2[sub] ? '' : sub + '/') + day, { v: o[sub], p: sub });
           });
         });
         return;
       }
+      if (ALL && MINE[f]) return;
       var sp = spaceOfField(f, me);
       if (kind === 'list' && Array.isArray(val)) {
         var seen = {};
