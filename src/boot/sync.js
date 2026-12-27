@@ -186,6 +186,115 @@
     return false;
   }
 
+
+  // ---------- 旅行照片：存到兩人的私人雲端（Storage 的 private-files），兩支手機都看得到 ----------
+  // 照片本體放在「共同空間代號/檔案代號/照片編號.副檔名」，說明（標題、日期、場域、授權）放在 records 的 media:photo。
+  // 同一張照片的檔案代號由照片編號算出來，重送不會多一份。刪除只加標記，雲端檔案保留，可以復原。
+  // 證件與文件（護照、票券）不在這裡，仍只存在手機。
+  var MCOL = 'media:photo', BUCKET = 'private-files';
+  var med = { on: false, running: false, again: false, cloud: 0, up: 0, down: 0, err: '', fails: 0, tomb: {}, known: {}, lastOk: '', save: null, remove: null, timer: null };
+  function medKey() { return 'jz-media@' + uid; }
+  function medLoadMeta() { try { var o = JSON.parse(ls(medKey()) || '{}'); med.tomb = o.tomb || {}; med.known = o.known || {}; } catch (e) { med.tomb = {}; med.known = {}; } }
+  function medSaveMeta() { ls(medKey(), JSON.stringify({ tomb: med.tomb, known: med.known })); }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  async function sha256(buf) { return hex(await crypto.subtle.digest('SHA-256', buf)); }
+  function uuidOf(h) { return h.slice(0, 8) + '-' + h.slice(8, 12) + '-5' + h.slice(13, 16) + '-' + ((parseInt(h[16], 16) & 3) | 8).toString(16) + h.slice(17, 20) + '-' + h.slice(20, 32); }
+  function safeName(s) { return String(s || 'photo').replace(/[^0-9A-Za-z._-]+/g, '_').slice(0, 60) || 'photo'; }
+  function isDup(e) { return /exist|duplicate|409|23505/i.test(String((e && (e.message || e.error || e.statusCode || e.code)) || '')); }
+  function blobToDataUrl(b) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = function () { rej(fr.error); }; fr.readAsDataURL(b); }); }
+  function medLocal() { try { return typeof mediaCache !== 'undefined' && Array.isArray(mediaCache) ? mediaCache : []; } catch (e) { return []; } }
+  async function medUpload(rec, sid) {
+    var mime = ((/^data:([^;,]+)/.exec(rec.data) || [])[1]) || 'image/jpeg';
+    var buf = await (await fetch(rec.data)).arrayBuffer();
+    var sum = await sha256(buf), fid = uuidOf(await sha256(new TextEncoder().encode('jz-photo:' + rec.id)));
+    var ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic' }[mime] || 'img';
+    var pth = sid + '/' + fid + '/' + safeName(rec.id) + '.' + ext;
+    var up = await sb.storage.from(BUCKET).upload(pth, buf, { contentType: mime, upsert: false, cacheControl: '31536000' });
+    if (up.error && !isDup(up.error)) throw up.error;
+    var fi = await sb.from('files').insert({ id: fid, space_id: sid, kind: 'photo', path: pth, filename: safeName(rec.title || rec.id) + '.' + ext, mime: mime, size: buf.byteLength, sha256: sum, linked_collection: MCOL, linked_key: rec.id });
+    if (fi.error && !isDup(fi.error)) throw fi.error;
+    var meta = {}; Object.keys(rec).forEach(function (k) { if (k !== 'data') meta[k] = rec[k]; });
+    var r = await sb.rpc('save_record', { p_space: sid, p_collection: MCOL, p_key: rec.id, p_data: { v: meta, file: { id: fid, path: pth, mime: mime, size: buf.byteLength, sha256: sum } }, p_base_version: 0, p_device: dev, p_deleted: false, p_log_conflict: false });
+    if (r.error) throw r.error;
+    med.known[rec.id] = true;
+  }
+  async function medDownload(row) {
+    var f = row.data && row.data.file, meta = row.data && row.data.v;
+    if (!f || !meta || !meta.id) return false;
+    var d = await sb.storage.from(BUCKET).download(f.path); if (d.error) throw d.error;
+    var rec = Object.assign({}, meta, { data: await blobToDataUrl(d.data) });
+    if (medLocal().some(function (x) { return x && x.id === rec.id; })) return false;
+    await med.save.call(window, rec); med.known[rec.id] = true; return true;
+  }
+  async function medMark(row, del, sid) {
+    var r = await sb.rpc('save_record', { p_space: sid, p_collection: MCOL, p_key: row.record_key, p_data: row.data, p_base_version: row.version, p_device: dev, p_deleted: del, p_log_conflict: false });
+    if (r.error) throw r.error;
+    if (r.data && r.data.status === 'conflict') { r = await sb.rpc('save_record', { p_space: sid, p_collection: MCOL, p_key: row.record_key, p_data: r.data.data, p_base_version: r.data.version, p_device: dev, p_deleted: del, p_log_conflict: false }); if (r.error) throw r.error; }
+    var fid = row.data && row.data.file && row.data.file.id;
+    if (fid) { var x = await sb.rpc('set_file_deleted', { p_file: fid, p_deleted: del }); if (x.error) throw x.error; }
+  }
+  async function medRun() {
+    if (!med.on || !sb || st.blocked || !spaceId.shared) return;
+    if (med.running) { med.again = true; return; }
+    if (!online()) { render(); return; }
+    med.running = true; var errs = [], changed = false, sid = spaceId.shared;
+    try {
+      try { if (typeof mediaReady !== 'undefined' && !mediaReady && typeof mediaLoad === 'function') await mediaLoad(); } catch (e) {}
+      var q = await sb.from('records').select('record_key,data,version,deleted_at').eq('space_id', sid).eq('collection', MCOL).limit(1000);
+      if (q.error) throw q.error;
+      var cloud = {}; (q.data || []).forEach(function (r) { cloud[r.record_key] = r; });
+      var local = {}; medLocal().forEach(function (x) { if (x && x.id) local[x.id] = x; });
+      // 1. 這台裝置刪掉的：雲端加上刪除標記
+      for (var id in med.tomb) {
+        if (local[id]) { delete med.tomb[id]; continue; }
+        try { if (cloud[id] && !cloud[id].deleted_at) { await medMark(cloud[id], true, sid); cloud[id].deleted_at = nowIso(); } delete med.tomb[id]; }
+        catch (e) { errs.push(errText(e)); }
+      }
+      // 2. 另一台裝置刪掉的：這台也移除（雲端仍保留）；這台重新加回來的：取消雲端的刪除標記
+      var ids = Object.keys(local);
+      for (var i = 0; i < ids.length; i++) {
+        var lid = ids[i], c = cloud[lid];
+        if (!c || !c.deleted_at) continue;
+        try {
+          if (med.known[lid]) { await med.remove.call(window, lid); delete local[lid]; changed = true; }
+          else { await medMark(c, false, sid); c.deleted_at = null; med.known[lid] = true; }
+        } catch (e) { errs.push(errText(e)); }
+      }
+      // 3. 上傳這台裝置新的照片
+      var ups = Object.keys(local).filter(function (k) { return !cloud[k] && typeof local[k].data === 'string' && local[k].data.indexOf('data:') === 0; });
+      med.up = ups.length; render();
+      for (var u = 0; u < ups.length; u++) {
+        try { await medUpload(local[ups[u]], sid); cloud[ups[u]] = { record_key: ups[u] }; } catch (e) { errs.push(errText(e)); }
+        med.up--; medSaveMeta(); render();
+      }
+      Object.keys(local).forEach(function (k) { if (cloud[k]) med.known[k] = true; });
+      // 4. 下載另一台裝置的照片
+      var downs = Object.keys(cloud).filter(function (k) { return cloud[k].data && !cloud[k].deleted_at && !local[k] && !med.tomb[k]; });
+      med.down = downs.length; render();
+      for (var dd = 0; dd < downs.length; dd++) {
+        try { if (await medDownload(cloud[downs[dd]])) changed = true; } catch (e) { errs.push(errText(e)); }
+        med.down--; render();
+      }
+      med.cloud = Object.keys(cloud).filter(function (k) { return !cloud[k].deleted_at; }).length;
+      if (!errs.length) med.lastOk = nowIso();
+    } catch (e) { errs.push(errText(e)); }
+    med.fails = errs.length; med.err = errs.length ? errs[0] : ''; med.up = 0; med.down = 0;
+    medSaveMeta(); med.running = false;
+    if (changed) wantRender();
+    render();
+    if (med.again) { med.again = false; medSchedule(800); } else if (errs.length) medSchedule(30000);
+  }
+  function medSchedule(ms) { clearTimeout(med.timer); med.timer = setTimeout(medRun, ms); }
+  function medAttach() {
+    if (typeof window.mediaSave !== 'function' || typeof window.mediaRemove !== 'function') return;
+    med.save = window.mediaSave; med.remove = window.mediaRemove;
+    window.mediaSave = function () { var p = med.save.apply(this, arguments); Promise.resolve(p).then(function () { medSchedule(800); }, function () {}); return p; };
+    window.mediaRemove = function (id) { med.tomb[id] = true; medSaveMeta(); var p = med.remove.apply(this, arguments); Promise.resolve(p).then(function () { medSchedule(800); }, function () {}); return p; };
+    medLoadMeta(); med.on = true; medSchedule(1500);
+    setInterval(function () { if (!document.hidden && online() && !med.running) medRun(); }, 60000);
+    window.addEventListener('online', function () { medSchedule(500); });
+  }
+
   // ---------- 一輪同步 ----------
   function blockedByApp() { try { if (typeof v80Load !== 'undefined' && v80Load && (v80Load.blocked || v80Load.ok === false)) return true; } catch (e) {} return false; }
   function run() {
@@ -272,6 +381,9 @@
     if (st.error) return { cls: 'bad', short: '同步失敗', long: '同步失敗：' + st.error + '。資料仍在這台裝置，會自動重試，也可以按「立即同步」。' };
     if (held) return { cls: 'warn', short: '刪除待確認', long: '這台裝置一次刪除了 ' + held.length + ' 筆，為了安全先暫停上傳刪除，請確認。' };
     if (st.running) return { cls: 'busy', short: '同步中…', long: '正在和雲端同步…' };
+    if (med.up) return { cls: 'busy', short: '照片上傳中 ' + med.up, long: '正在上傳 ' + med.up + ' 張照片到雲端。' };
+    if (med.down) return { cls: 'busy', short: '照片下載中 ' + med.down, long: '正在從雲端下載 ' + med.down + ' 張照片。' };
+    if (med.err && online()) return { cls: 'bad', short: '照片同步失敗', long: med.fails + ' 張照片同步失敗：' + med.err + '。照片仍在這台裝置，會自動重試。' };
     if (st.pending || st.dirty) return { cls: 'busy', short: (st.pending ? st.pending + ' 筆' : '') + '待同步', long: '已存在這台裝置，還沒上傳到雲端' + (st.pending ? '（' + st.pending + ' 筆）' : '') + '。' };
     if (!st.lastOk) return { cls: 'busy', short: '尚未同步', long: '還沒有和雲端同步過。' };
     return { cls: 'ok', short: '已同步 ' + hm(st.lastOk), long: '這台裝置和雲端一致（最後同步 ' + mdhm(st.lastOk) + '）。' };
@@ -362,6 +474,10 @@
     }
     var fk = Object.keys(failed);
     if (fk.length) h += '<h3>上傳失敗的 ' + fk.length + ' 筆</h3><p class="jz-note">' + fk.slice(0, 6).map(function (k) { return esc(failed[k].label || k) + '：' + esc(failed[k].msg); }).join('<br>') + '</p>';
+    h += '<h3>旅行照片</h3><p class="jz-note">雲端有 ' + med.cloud + ' 張'
+      + (med.up ? '，正在上傳 ' + med.up + ' 張' : '') + (med.down ? '，正在下載 ' + med.down + ' 張' : '') + (med.err ? '；' + med.fails + ' 張失敗：' + esc(med.err) : '') + '。'
+      + '照片存在你們兩人的私人雲端，只有你們兩人看得到；在一支手機加的照片，另一支會自動下載。護照、票券等文件不會上傳，只留在這支手機。</p>'
+      + '<p class="jz-note">舊網站的照片：在舊網站「資料安全中心」下載「完整備份 ZIP（含照片）」，再到這裡的「資料安全中心」→「匯入舊版資料」選那個檔案，照片會自動上傳。</p>';
     if (st.foreign) h += '<h3>對方的私人紀錄</h3><p class="jz-note">這台裝置上有 ' + st.foreign + ' 筆屬於' + (me === 'jun' ? '姿大' : '均大') + '的私人紀錄。它們只存在這台裝置，不會上傳到你的帳號；搬家時由本人用自己的帳號匯入。</p>';
     if (st.storeWarn) h += '<p class="jz-note">這台裝置無法保存同步紀錄（可能是私密瀏覽）。資料仍會同步，但每次開啟要重新比對。</p>';
     h += '<h3>試用期間</h3><p class="jz-note">從現在起可以在這裡記錄，會同步到你們兩人的手機。舊網站之前記的資料還沒搬過來；舊網站先不要刪，搬過來時會和這裡的資料合併，不會遺失。</p>'
@@ -371,7 +487,7 @@
   }
   function panelAct(a, rid) {
     if (a === 'close') { closePanel(); return; }
-    if (a === 'now') { st.msg = ''; delete st.error; st.error = ''; Object.keys(failed).forEach(function (k) { if (!failed[k].perm) delete failed[k]; }); run(); return; }
+    if (a === 'now') { st.msg = ''; st.error = ''; Object.keys(failed).forEach(function (k) { if (!failed[k].perm) delete failed[k]; }); run(); medSchedule(200); return; }
     if (a === 'delok') { delOK = true; run().then(function () { delOK = false; }); return; }
     if (a === 'delno') { restoreHeld(); return; }
     if (a === 'mine' || a === 'theirs' || a === 'both') resolve(rid, a);
@@ -483,8 +599,10 @@
     window.addEventListener('pagehide', function () { flush(); });
     setInterval(function () { if (!document.hidden && online() && !st.running) run(); }, PERIOD);
     run();
+    medAttach();
   }
 
   window.JZSync = { prepare: prepare, attach: attach, run: run, status: status, open: openPanel,
-    _debug: function () { return { base: base, conf: conf, kv: kv, failed: failed, held: held, needsLog: needsLog, st: st }; } };
+    media: function () { return new Promise(function (res) { medRun().then(function wait() { if (med.running || med.again) setTimeout(wait, 200); else res({ cloud: med.cloud, err: med.err, fails: med.fails }); }); }); },
+    _debug: function () { return { base: base, conf: conf, kv: kv, failed: failed, held: held, needsLog: needsLog, st: st, med: med }; } };
 })();

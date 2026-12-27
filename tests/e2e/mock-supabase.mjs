@@ -14,7 +14,8 @@ for (const e of Object.keys(USERS)) ID[e] = (await db.query("insert into auth.us
 await db.query("select public.bootstrap_trip('jun@example.com','zi@example.com', true)");
 let lock = Promise.resolve();
 const serial = fn => { const p = lock.then(fn, fn); lock = p.catch(() => {}); return p; };
-const fails = {}; // 測試用：讓某個函式接下來 N 次失敗（mode: before＝沒執行就失敗；after＝執行了但回應遺失）
+const fails = {};
+const blobs = new Map(); // Storage 的檔案本體（權限仍由 storage.objects 的規則決定） // 測試用：讓某個函式接下來 N 次失敗（mode: before＝沒執行就失敗；after＝執行了但回應遺失）
 let calls = {};
 
 function b64url(o) { return Buffer.from(JSON.stringify(o)).toString('base64url'); }
@@ -84,16 +85,26 @@ function send(res, status, body, extra = {}) {
   res.end(body === undefined ? '' : JSON.stringify(body));
 }
 function pgErr(e) { return { code: e.code || 'P0001', message: e.message, details: null, hint: null }; }
+async function insert(uid, table, body) {
+  if (!IDENT.test(table)) throw new Error('bad table');
+  const rows = Array.isArray(body) ? body : [body];
+  for (const row of rows) {
+    const keys = Object.keys(row); if (!keys.every(k => IDENT.test(k))) throw new Error('bad column');
+    await as(uid, () => db.query(`insert into public.${table} (${keys.join(',')}) values (${keys.map((_, i) => '$' + (i + 1)).join(',')})`, keys.map(k => row[k] !== null && typeof row[k] === 'object' ? JSON.stringify(row[k]) : row[k])));
+  }
+}
 const server = http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c)); req.on('end', async () => {
-    const raw = Buffer.concat(chunks).toString('utf8'); // 一次解碼，避免中文字被切在兩段之間
+    const bin = Buffer.concat(chunks);
+    const raw = bin.toString('utf8'); // 一次解碼，避免中文字被切在兩段之間
     const u = new URL(req.url, 'http://x'); const p = u.pathname;
     if (req.method === 'OPTIONS') return send(res, 204);
-    let body = {}; try { body = raw ? JSON.parse(raw) : {}; } catch (e) {}
+    let body = {}; if (!p.startsWith('/storage/')) { try { body = raw ? JSON.parse(raw) : {}; } catch (e) {} }
     try {
       // ---- 測試用控制 ----
       if (p === '/__test/sql') { const r = await serial(async () => { await db.exec('reset role'); return db.query(body.sql, body.params || []); }); return send(res, 200, r.rows); }
       if (p === '/__test/fail') { fails[body.fn] = { n: body.n || 1, mode: body.mode || 'before' }; return send(res, 200, { ok: true }); }
+      if (p === '/__test/blobs') return send(res, 200, [...blobs.keys()]);
       if (p === '/__test/calls') { const c = calls; if (body.reset) calls = {}; return send(res, 200, c); }
       if (p === '/__test/ids') return send(res, 200, ID);
       // ---- Auth ----
@@ -106,6 +117,28 @@ const server = http.createServer((req, res) => {
       if (p === '/auth/v1/user') { const uid = who(req); const e = Object.keys(ID).find(k => ID[k] === uid); return e ? send(res, 200, session(e).user) : send(res, 401, { msg: 'invalid JWT' }); }
       // ---- PostgREST ----
       const uid = who(req);
+      // ---- Storage ----
+      if (p.startsWith('/storage/v1/object/')) {
+        const rest = decodeURIComponent(p.slice(19)); const bucket = rest.split('/')[0]; const name = rest.slice(bucket.length + 1);
+        calls['storage:' + req.method] = (calls['storage:' + req.method] || 0) + 1;
+        if (req.method === 'POST' || req.method === 'PUT') {
+          if (fails.storage && fails.storage.n > 0) { fails.storage.n--; return send(res, 503, { statusCode: '503', error: 'Unavailable', message: 'storage unavailable (test)' }); }
+          try { await as(uid, () => db.query('insert into storage.objects (bucket_id, name, owner) values ($1,$2,$3)', [bucket, name, uid])); }
+          catch (e) { if (e.code === '23505') return send(res, 400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }); return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }); }
+          blobs.set(bucket + '/' + name, { type: req.headers['content-type'] || 'application/octet-stream', buf: bin });
+          return send(res, 200, { Key: bucket + '/' + name, Id: name });
+        }
+        if (req.method === 'GET') {
+          const r = await as(uid, () => db.query('select 1 from storage.objects where bucket_id=$1 and name=$2', [bucket, name]));
+          const b = blobs.get(bucket + '/' + name);
+          if (!r.rows.length || !b) return send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+          res.writeHead(200, { 'content-type': b.type, 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); return res.end(b.buf);
+        }
+      }
+      if (p.startsWith('/rest/v1/') && !p.startsWith('/rest/v1/rpc/') && req.method === 'POST') {
+        try { await insert(uid, p.slice(9), body); return send(res, 201); }
+        catch (e) { return send(res, e.code === '23505' ? 409 : e.code === '42501' ? 403 : 400, pgErr(e)); }
+      }
       if (p.startsWith('/rest/v1/rpc/')) {
         const fn = p.slice(13); calls[fn] = (calls[fn] || 0) + 1;
         const f = fails[fn];
