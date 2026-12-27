@@ -364,7 +364,7 @@
     if (fk.length) h += '<h3>上傳失敗的 ' + fk.length + ' 筆</h3><p class="jz-note">' + fk.slice(0, 6).map(function (k) { return esc(failed[k].label || k) + '：' + esc(failed[k].msg); }).join('<br>') + '</p>';
     if (st.foreign) h += '<h3>對方的私人紀錄</h3><p class="jz-note">這台裝置上有 ' + st.foreign + ' 筆屬於' + (me === 'jun' ? '姿大' : '均大') + '的私人紀錄。它們只存在這台裝置，不會上傳到你的帳號；搬家時由本人用自己的帳號匯入。</p>';
     if (st.storeWarn) h += '<p class="jz-note">這台裝置無法保存同步紀錄（可能是私密瀏覽）。資料仍會同步，但每次開啟要重新比對。</p>';
-    h += '<h3>試用期間</h3><p class="jz-note">舊網站的紀錄還沒搬過來（下一批會做搬家）。這段期間請繼續以原本的網站為主。在這裡新增的資料會存到雲端，搬家時會一起合併，不會遺失。</p>'
+    h += '<h3>試用期間</h3><p class="jz-note">從現在起可以在這裡記錄，會同步到你們兩人的手機。舊網站之前記的資料還沒搬過來；舊網站先不要刪，搬過來時會和這裡的資料合併，不會遺失。</p>'
       + '<p class="jz-note">每次修改都先存在這台裝置，再上傳到雲端。手機時間不準也不會蓋掉較新的資料；兩人改同一筆的不同地方會自動合併。</p></div>';
     p.innerHTML = h;
     if (keepY) p.firstChild.scrollTop = keepY;

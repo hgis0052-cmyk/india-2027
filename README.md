@@ -2,7 +2,7 @@
 
 兩人私用的旅行 App。V9.0 起從單一 HTML 改為：程式在這個倉庫、部署在 Vercel、資料在 Supabase（需要登入）。
 
-- 正式網址：https://india-2027.vercel.app（登入後才載入 App；目前是試用版，資料還不會同步）
+- 正式網址：https://india-2027.vercel.app（登入後才載入 App；兩支手機的資料會自動同步，目前標示為試用）
 - 這個倉庫是公開的，所以任何私人資料都不能放進來；CI 與 Vercel 建置都會自動檢查。
 
 ## 最重要的規則
@@ -50,6 +50,16 @@
 1. 打開網址只會下載公開的東西：登入畫面、App 的公開程式（`app-public.txt`，私人內容的位置只有標記）、Supabase 程式庫。
 2. 登入後讀取兩人的空間，從共同空間下載私人內容（`content:code`、`content:token`），填回標記的位置，再執行 App。
 3. 第一次使用時，管理員選擇舊版離線檔 `JunDa_ZiDa_INDIA_2027_V9.0_b1.html`：App 先比對 SHA-256 確認是正確的檔案，再依 `private-layout.json` 的長度切出私人內容，存進資料庫（只有管理員能寫入 `content:` 類別）。
-4. 組回的程式和舊版逐字相同（`tests/e2e/boot_test.py` 的 A6 會檢查）。
+4. 組回的程式和舊版逐字相同（`tests/e2e/cloud_test.py` 的 A3 會檢查）。
+5. App 啟動前先從雲端下載最新資料（`src/boot/sync.js`），啟動後每次儲存都排隊上傳。
 
-瀏覽器測試：`SUPABASE_URL=https://mock.supabase.co SUPABASE_PUBLISHABLE_KEY=sb_publishable_test npm run build && python3 tests/e2e/boot_test.py dist <V9.0-b1 離線版> private`
+瀏覽器測試：`npm run test:e2e -- <V9.0-b1 離線版> private`（需要 private/ 與離線版檔案，所以不在 GitHub 自動測試裡跑）。
+它會在本機用 PGlite 跑真正的 migrations，模擬兩台手機登入、同步、離線、衝突、刪除保護與換人登入。
+
+## 同步怎麼運作
+
+- STATE 拆成一筆一筆的紀錄：一筆花費、一天的筆記、一個勾選項目（`src/boot/sync-core.js`）。
+- 放到哪個空間：流日日誌、每日課程筆記、博物館筆記、靈魂之書進度、舊版日誌依人物分到均大／姿大的私人空間或共同空間；畫重點、閱讀進度、收藏放登入者自己的私人空間；顯示設定、裝置名稱、閱讀捲動位置只留在這台裝置；其餘都在共同空間（醫療卡也在共同空間，兩人都看得到）。
+- 每次修改先存在這台裝置，再用 `save_records` 批次上傳，帶上次同步時的版本號。雲端較新時先自動三方合併，合併不了才登記成衝突，兩個版本都保留，在「雲端同步」面板讓使用者選。
+- 一次刪除超過 20 筆時先暫停上傳刪除，請使用者確認或從雲端拿回。
+- 同一台裝置換人登入時，上一位的本機資料另存在 `ella-india-2027-v1@<使用者編號>`，不刪除。
