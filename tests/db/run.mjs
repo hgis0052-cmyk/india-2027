@@ -198,9 +198,32 @@ r = await q('jun', "select deleted_at is not null d, data from records where rec
 ck('M 批次刪除：只加標記，內容保留', r.rows[0].d === true && r.rows[0].data.v.twd === 100, JSON.stringify(r));
 r = await q('anon', "select has_function_privilege('anon','public.save_records(jsonb,text)','execute') a, has_function_privilege('anon','public.save_record(uuid,text,text,jsonb,int,text,boolean,boolean)','execute') b");
 ck('M 未登入的角色沒有新函式的執行權', r.rows && r.rows[0].a === false && r.rows[0].b === false, JSON.stringify(r));
+// N. 公開模式（預設關閉）
+r = await q('x', 'select count(*)::int n from records');
+ck('N 預設不是公開模式：不在空間裡的人讀不到', r.rows && r.rows[0].n === 0);
+r = await q('anon', "select value from app_settings where key='public_mode'");
+ck('N 未登入也能讀到「是不是公開模式」', r.rows && r.rows[0] && r.rows[0].value === false, JSON.stringify(r));
+r = await q('anon', "update app_settings set value='true'::jsonb");
+ck('N 未登入不能打開公開模式', !!r.err || (await q('postgres', "select value from app_settings where key='public_mode'")).rows[0].value === false);
+r = await q('jun', "update app_settings set value='true'::jsonb");
+ck('N 登入者（含管理員）也不能從網頁打開公開模式', (await q('postgres', "select value from app_settings where key='public_mode'")).rows[0].value === false);
+await q('postgres', "update app_settings set value='true'::jsonb where key='public_mode'");
+r = await q('x', 'select count(*)::int n from records');
+ck('N 公開模式：任何有身分的人都讀得到三個空間', r.rows && r.rows[0].n > 0 && (await q('x', 'select count(*)::int n from spaces')).rows[0].n === 3);
+r = await save2('x', S.jun, 'st:notes', 'pub1', { v: '訪客寫的' }, 0);
+ck('N 公開模式：訪客可以寫入（記錄是誰寫的）', r.status === 'created' && (await q('postgres', "select updated_by from records where record_key='pub1'")).rows[0].updated_by === ids.x, JSON.stringify(r));
+r = await save2('x', S.shared, 'content:code', 'X', { t: 'x' }, 0);
+ck('N 公開模式：訪客仍不能改私人內容', !!r.err);
+r = await q('anon', 'select count(*)::int n from records');
+ck('N 公開模式：完全沒有身分的連線仍然讀不到', !!r.err || r.rows[0].n === 0);
+r = await q('x', "select count(*)::int n from profiles");
+ck('N 公開模式：看得到兩人的名稱', r.rows && r.rows[0].n === 2);
+await q('postgres', "update app_settings set value='false'::jsonb where key='public_mode'");
+r = await q('x', 'select count(*)::int n from records');
+ck('N 關閉公開模式：立即恢復只限兩人', r.rows && r.rows[0].n === 0 && (await q('jun', "select count(*)::int n from records where record_key='pub1'")).rows[0].n === 1);
 // L. 合併版 setup-all.sql 可以一次執行
 const db2 = new PGlite(); await db2.exec(sqlFile('tests/db/supabase-shim.sql'));
-try { await db2.exec(sqlFile('supabase/setup-all.sql')); const n = (await db2.query("select count(*)::int n from information_schema.tables where table_schema='public'")).rows[0].n; ck('L supabase/setup-all.sql 一次執行成功（' + n + ' 張表）', n === 10, n); }
+try { await db2.exec(sqlFile('supabase/setup-all.sql')); const n = (await db2.query("select count(*)::int n from information_schema.tables where table_schema='public'")).rows[0].n; ck('L supabase/setup-all.sql 一次執行成功（' + n + ' 張表）', n === 11, n); }
 catch (e) { ck('L supabase/setup-all.sql 一次執行成功', false, e.message); }
 console.log(`\n${fail} fail / ${pass + fail}`);
 process.exit(fail ? 1 : 0);

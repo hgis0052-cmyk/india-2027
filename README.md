@@ -64,6 +64,14 @@
 - 一次刪除超過 20 筆時先暫停上傳刪除，請使用者確認或從雲端拿回。
 - 同一台裝置換人登入時，上一位的本機資料另存在 `ella-india-2027-v1@<使用者編號>`，不刪除。
 
+## 公開模式（2026-12-28 起，使用者選擇正式網址完全公開）
+
+- 資料庫的 `app_settings.public_mode` 是開關（migration 預設關閉，正式網站由專案擁有者用 SQL 打開）。
+- 打開時：沒有登入的人打開網址，App 會用 Supabase 的匿名登入建立身分，並請他選「這支手機是均大還是姿大」；任何有身分的人都算三個空間的成員，可以讀寫。
+- 仍然保護的：私人內容（`content:`，星盤與文章）只有管理員能改；刪除只是加標記、每次修改都留歷史版本，都可以復原；網站設定 `X-Robots-Tag: noindex`，不讓搜尋引擎收錄。
+- 需要在 Supabase 後台打開「Allow new users to sign up」與「Allow anonymous sign-ins」（匿名登入走註冊流程）。
+- 改回只限兩人帳號：`update public.app_settings set value = 'false'::jsonb where key = 'public_mode';`，立即生效。
+
 ## 照片
 
 - 內建的 104 張景點照片（Wikimedia Commons 授權）放在 `public/photos/`，來源與授權見 `public/photos/CREDITS.md`；用 `node tools/extract-photos.mjs <V9.0-b1 離線版>` 從舊版離線檔取出。

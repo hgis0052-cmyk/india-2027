@@ -416,13 +416,14 @@
     var old = document.getElementById('jzTrial'); if (old) old.remove();
     var bar = document.createElement('div'); bar.id = 'jzSync'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', '雲端同步');
     bar.innerHTML = '<button type="button" id="jzSyncBtn" aria-haspopup="dialog"><i class="jz-dot" aria-hidden="true"></i><span id="jzSyncTxt" role="status" aria-live="polite"></span></button>'
-      + '<span class="jz-tag">試用</span><span class="jz-me">' + esc(cloud.profile.display_name) + '</span><button type="button" id="jzLogout">登出</button>';
+      + '<span class="jz-tag">' + (cloud.guest ? '公開' : '試用') + '</span><span class="jz-me">' + esc(cloud.profile.display_name) + '</span><button type="button" id="jzLogout">' + (cloud.guest ? '換人' : '登出') + '</button>';
     document.body.insertBefore(bar, document.body.firstChild);
     document.getElementById('jzSyncBtn').addEventListener('click', openPanel);
     document.getElementById('jzLogout').addEventListener('click', onLogout);
   }
   function onLogout() {
     var b = document.getElementById('jzLogout'), n = st.pending;
+    if (cloud.guest) { if ((n || st.dirty) && Date.now() - logoutArm > 5000) { logoutArm = Date.now(); b.textContent = '還有資料沒上傳，再按一次換人'; setTimeout(function () { if (b) b.textContent = '換人'; }, 5000); return; } flush().then(function () { cloud.switchPerson(); }); return; }
     if ((n || st.dirty) && Date.now() - logoutArm > 5000) { logoutArm = Date.now(); b.textContent = (n ? n + ' 筆' : '有資料') + '還沒上傳，再按一次登出'; setTimeout(function () { if (b) b.textContent = '登出'; }, 5000); return; }
     flush().then(function () { cloud.logout(); });
   }
@@ -445,7 +446,8 @@
     var s = status(), off = !online(), busy = !!st.busy || st.running;
     var h = '<div class="jz-sheet"><div class="jz-hd"><h2 id="jzSyncH">雲端同步</h2><button type="button" data-jz="close">關閉</button></div>'
       + '<div class="jz-st ' + s.cls + '" role="status">' + esc(s.long) + '</div>'
-      + '<dl><dt>登入帳號</dt><dd>' + esc(cloud.profile.display_name) + '</dd><dt>最後同步</dt><dd>' + (st.lastOk ? esc(mdhm(st.lastOk)) : '尚未同步') + '</dd>'
+      + (cloud.guest ? '<p class="jz-note">網站目前是公開的，這支手機沒有登入，使用的是「' + esc(cloud.profile.display_name) + '」的資料。知道網址的人都能看到和修改內容；刪除的資料可以復原。</p>' : '')
+      + '<dl><dt>' + (cloud.guest ? '這支手機是' : '登入帳號') + '</dt><dd>' + esc(cloud.profile.display_name) + '</dd><dt>最後同步</dt><dd>' + (st.lastOk ? esc(mdhm(st.lastOk)) : '尚未同步') + '</dd>'
       + '<dt>待上傳</dt><dd>' + (st.pending || 0) + ' 筆</dd><dt>需合併</dt><dd>' + Object.keys(conf).length + ' 筆</dd></dl>'
       + '<div class="jz-row"><button type="button" class="pri" data-jz="now"' + (off || busy ? ' disabled' : '') + '>' + (st.running ? '同步中…' : '立即同步') + '</button></div>'
       + (st.msg ? '<p class="jz-msg" role="alert">' + esc(st.msg) + '</p>' : '');
@@ -508,7 +510,7 @@
       if (choice === 'mine' && cur) args.p_data = cur.data;
       if (choice === 'both' && C.kindOf(f) !== 'list') {
         var rv = c.remote && c.remote.data ? c.remote.data.v : '';
-        args.p_data = Object.assign({}, c.remote.data, { v: String(rv) + '\n\n—— 另一個版本（' + (names[uid] || cloud.profile.display_name) + '）——\n' + String(cur ? cur.data.v : (c.local ? c.local.v : '')) });
+        args.p_data = Object.assign({}, c.remote.data, { v: String(rv) + '\n\n—— 另一個版本（' + cloud.profile.display_name + '）——\n' + String(cur ? cur.data.v : (c.local ? c.local.v : '')) });
       }
       var r = await sb.rpc('resolve_conflict', args); if (r.error) throw r.error;
       var q = await sb.from('records').select(SEL).eq('space_id', spaceId[c.space]).eq('collection', c.col).eq('record_key', c.key).maybeSingle();
@@ -544,9 +546,9 @@
 
   // ---------- 啟動前：先把雲端資料放進這台裝置，App 一打開就是最新的 ----------
   async function prepare(c) {
-    cloud = c; sb = c.sb; me = c.profile.person; uid = c.user.id; dev = c.device;
+    cloud = c; sb = c.sb; me = c.profile.person; uid = c.cacheId || c.user.id; dev = c.device;
     (c.spaces || []).forEach(function (s) { spaceId[s.slug] = s.id; });
-    names[uid] = c.profile.display_name;
+    names[c.user.id] = c.profile.display_name;
     if (!switchOwner()) { st.blocked = true; st.error = '這台裝置空間不足，無法保存上一位登入者的資料，同步先暫停（資料沒有被刪除）。'; return; }
     try {
       db = await idbOpen('jz-sync-' + uid);

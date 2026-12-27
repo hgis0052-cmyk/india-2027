@@ -47,7 +47,9 @@
     card(head('私人雲端版') + '<h2>' + esc(title) + '</h2><p>' + esc(body) + '</p>' + (actions || []).map(function (a, i) { return '<button type="button" class="jz-btn' + (i ? ' sec' : '') + '" data-act="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join(''));
     box.querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { act(b.getAttribute('data-act')); }); });
   }
-  function act(a) { if (a === 'retry') afterLogin(); else if (a === 'logout') logout(); else if (a === 'login') showLogin(); }
+  function act(a) { if (a === 'retry') afterLogin(); else if (a === 'logout') logout(); else if (a === 'login') showLogin(); else if (a === 'guest') guestStart(); }
+  var PERSON_KEY = 'jz-guest-person', publicOn = false;
+  var PNAME = { jun: '均大', zi: '姿大' };
 
   function showLogin(err) {
     card(head('私人雲端版・請登入')
@@ -57,7 +59,9 @@
       + '<label class="jz-chk"><input type="checkbox" id="jzShow"> 顯示密碼</label>'
       + (err ? '<div class="jz-err" role="alert">' + esc(err) + '</div>' : '')
       + '<button class="jz-btn" type="submit">登入</button></form>'
-      + '<p class="jz-note">只有均大、姿大兩個帳號能登入，沒有開放註冊。忘記密碼時，請均大在 Supabase 後台重設。</p>');
+      + (publicOn ? '<button type="button" class="jz-btn sec" data-act="guest">不用登入，直接進入</button>' : '')
+      + '<p class="jz-note">' + (publicOn ? '網站目前是公開的，不登入也能進入。均大、姿大的帳號仍然可以登入。' : '只有均大、姿大兩個帳號能登入，沒有開放註冊。') + '忘記密碼時，請均大在 Supabase 後台重設。</p>');
+    var gb = box.querySelector('[data-act=guest]'); if (gb) gb.addEventListener('click', guestStart);
     var f = document.getElementById('jzLogin');
     document.getElementById('jzShow').addEventListener('change', function (e) { document.getElementById('jzPw').type = e.target.checked ? 'text' : 'password'; });
     f.addEventListener('submit', function (e) {
@@ -100,12 +104,41 @@
         var p = a[0], sp = a[1];
         if (p.error || sp.error) { message('讀取失敗', '暫時讀不到資料，請稍後再試。（' + ((p.error || sp.error).message || '') + '）', [['retry', '再試一次'], ['logout', '登出']]); return; }
         var shared = (sp.data || []).filter(function (x) { return x.slug === 'shared'; })[0];
-        if (!p.data || !shared) { message('這個帳號還沒有加入旅行', '這個帳號登入成功，但還沒有被加入你們的旅行空間。請管理員在資料庫完成設定。', [['logout', '登出']]); return; }
-        ctx = { user: s.user, profile: p.data, spaces: sp.data, shared: shared };
-        window.JZ_CLOUD = { sb: sb, user: s.user, profile: p.data, spaces: sp.data, shared: shared, env: CFG.env || '', device: deviceId(), logout: function () { if (!box) mount(); logout(); } };
+        var prof = p.data, guest = false;
+        if (!shared && s.user.is_anonymous) { sb.auth.signOut().then(function () { showLogin('網站已改回需要登入，請用帳號登入。'); }, function () { showLogin(); }); return; }
+        if (!prof && shared && (s.user.is_anonymous || publicOn)) { // 公開模式：不用登入，選這支手機是誰在用
+          var who = null; try { who = localStorage.getItem(PERSON_KEY); } catch (e) {}
+          if (who !== 'jun' && who !== 'zi') { pickPerson(); return; }
+          prof = { person: who, display_name: PNAME[who], is_admin: false, guest: true }; guest = true;
+        }
+        if (!prof || !shared) { message('這個帳號還沒有加入旅行', '這個帳號登入成功，但還沒有被加入你們的旅行空間。請管理員在資料庫完成設定。', [['logout', '登出']]); return; }
+        ctx = { user: s.user, profile: prof, spaces: sp.data, shared: shared };
+        window.JZ_CLOUD = { sb: sb, user: s.user, profile: prof, spaces: sp.data, shared: shared, env: CFG.env || '', device: deviceId(),
+          cacheId: guest ? s.user.id + '-' + prof.person : s.user.id, guest: guest,
+          switchPerson: function () { try { localStorage.removeItem(PERSON_KEY); } catch (e) {} location.reload(); },
+          logout: function () { if (!box) mount(); logout(); } };
         return loadApp();
       });
     }).catch(function (e) { message('讀取失敗', '暫時讀不到資料：' + ((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
+  }
+  function pickPerson() {
+    card(head('私人雲端版') + '<h2>這支手機是誰在用？</h2><p>不用登入。選一次，這支手機會記住；之後可以在最上面那條按「換人」。</p>'
+      + '<button type="button" class="jz-btn" data-person="jun">均大</button><button type="button" class="jz-btn" data-person="zi">姿大</button>'
+      + '<p class="jz-note">網站目前是公開的：知道網址的人都能看到和修改內容（刪除的資料可以復原）。</p>'
+      + '<button type="button" class="jz-btn sec" data-act="login">改用帳號登入</button>');
+    box.querySelectorAll('[data-person]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem(PERSON_KEY, b.getAttribute('data-person')); } catch (e) {} afterLogin(); }); });
+    box.querySelector('[data-act=login]').addEventListener('click', function () { sb.auth.signOut().then(function () { showLogin(); }, function () { showLogin(); }); });
+  }
+  function checkPublic() {
+    return sb.from('app_settings').select('value').eq('key', 'public_mode').maybeSingle()
+      .then(function (r) { publicOn = !r.error && !!r.data && r.data.value === true; return publicOn; }, function () { return false; });
+  }
+  function guestStart() {
+    loading('正在開啟…');
+    sb.auth.signInAnonymously().then(function (r) {
+      if (r.error || !r.data || !r.data.session) { publicOn = false; showLogin('「不用登入」的設定還沒完成，先用帳號登入。（' + ((r.error && r.error.message) || '') + '）'); return; }
+      afterLogin();
+    }, function (e) { showLogin(mapErr(e)); });
   }
 
   // ---------- 私人內容 ----------
@@ -245,7 +278,9 @@
     if (!CFG.url || !CFG.key || !window.supabase || !window.supabase.createClient) { message('還沒有設定資料庫', '這個網址還沒有接上資料庫，暫時無法登入。', []); return; }
     sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'jz-auth', detectSessionInUrl: false } });
     loading('正在確認登入狀態…');
-    sb.auth.getSession().then(function (r) { if (r && r.data && r.data.session) afterLogin(); else showLogin(); }, function () { showLogin(); });
+    checkPublic().then(function () { return sb.auth.getSession(); }).then(function (r) {
+      if (r && r.data && r.data.session) afterLogin(); else if (publicOn) guestStart(); else showLogin();
+    }, function () { showLogin(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

@@ -20,10 +20,11 @@ let calls = {};
 
 function b64url(o) { return Buffer.from(JSON.stringify(o)).toString('base64url'); }
 function token(uid, email) { const now = Math.floor(Date.now() / 1000); return b64url({ alg: 'HS256', typ: 'JWT' }) + '.' + b64url({ sub: uid, email, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600 }) + '.sig'; }
-function session(email) {
-  const uid = ID[email], now = Math.floor(Date.now() / 1000);
-  return { access_token: token(uid, email), token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'r.' + uid + '.' + now,
-    user: { id: uid, aud: 'authenticated', role: 'authenticated', email, app_metadata: { provider: 'email' }, user_metadata: {}, created_at: '2026-12-27T00:00:00Z' } };
+const ANON = new Set(); let anonEnabled = true;
+function session(email, anonUid) {
+  const uid = anonUid || ID[email], now = Math.floor(Date.now() / 1000);
+  return { access_token: token(uid, email || ''), token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'r.' + uid + '.' + now,
+    user: { id: uid, aud: 'authenticated', role: 'authenticated', email: email || '', is_anonymous: !!anonUid, app_metadata: { provider: anonUid ? 'anonymous' : 'email' }, user_metadata: {}, created_at: '2026-12-27T00:00:00Z' } };
 }
 function who(req) {
   const a = req.headers.authorization || '';
@@ -105,16 +106,22 @@ const server = http.createServer((req, res) => {
       if (p === '/__test/sql') { const r = await serial(async () => { await db.exec('reset role'); return db.query(body.sql, body.params || []); }); return send(res, 200, r.rows); }
       if (p === '/__test/fail') { fails[body.fn] = { n: body.n || 1, mode: body.mode || 'before' }; return send(res, 200, { ok: true }); }
       if (p === '/__test/blobs') return send(res, 200, [...blobs.keys()]);
+      if (p === '/__test/anon') { anonEnabled = !!body.on; return send(res, 200, { ok: true }); }
       if (p === '/__test/calls') { const c = calls; if (body.reset) calls = {}; return send(res, 200, c); }
       if (p === '/__test/ids') return send(res, 200, ID);
       // ---- Auth ----
       if (p === '/auth/v1/token') {
         const g = u.searchParams.get('grant_type');
         if (g === 'password') { if (USERS[body.email] && USERS[body.email] === body.password) return send(res, 200, session(body.email)); return send(res, 400, { code: 'invalid_credentials', error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials' }); }
-        if (g === 'refresh_token') { const uid = String(body.refresh_token || '').split('.')[1]; const e = Object.keys(ID).find(k => ID[k] === uid); return e ? send(res, 200, session(e)) : send(res, 400, { error: 'invalid_grant', msg: 'Invalid Refresh Token' }); }
+        if (g === 'refresh_token') { const uid = String(body.refresh_token || '').split('.')[1]; const e = Object.keys(ID).find(k => ID[k] === uid); if (ANON.has(uid)) return send(res, 200, session('', uid)); return e ? send(res, 200, session(e)) : send(res, 400, { error: 'invalid_grant', msg: 'Invalid Refresh Token' }); }
+      }
+      if (p === '/auth/v1/signup' && !body.email && !body.phone) { // 匿名登入
+        if (!anonEnabled) return send(res, 422, { code: 'signup_disabled', error_code: 'signup_disabled', msg: 'Signups not allowed for this instance' });
+        const uid = (await serial(async () => { await db.exec('reset role'); return db.query("insert into auth.users (aud, role) values ('authenticated','authenticated') returning id"); })).rows[0].id;
+        ANON.add(uid); return send(res, 200, session('', uid));
       }
       if (p === '/auth/v1/logout') return send(res, 204);
-      if (p === '/auth/v1/user') { const uid = who(req); const e = Object.keys(ID).find(k => ID[k] === uid); return e ? send(res, 200, session(e).user) : send(res, 401, { msg: 'invalid JWT' }); }
+      if (p === '/auth/v1/user') { const uid = who(req); const e = Object.keys(ID).find(k => ID[k] === uid); if (ANON.has(uid)) return send(res, 200, session('', uid).user); return e ? send(res, 200, session(e).user) : send(res, 401, { msg: 'invalid JWT' }); }
       // ---- PostgREST ----
       const uid = who(req);
       // ---- Storage ----
