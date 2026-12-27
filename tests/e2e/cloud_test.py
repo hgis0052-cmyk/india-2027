@@ -1,0 +1,214 @@
+"""雲端版的瀏覽器測試：登入、匯入私人內容、兩台裝置同步、離線、衝突、刪除保護、換人登入。
+資料庫是本機的 PGlite，跑的是真正的 supabase/migrations（權限規則與 save_record 都是正式的 SQL），
+外面由 tests/e2e/mock-supabase.mjs 模擬 Supabase 的登入與 REST 介面，瀏覽器用真正的 supabase-js 連線。
+這是電腦上的 Chromium 模擬，不是 iPhone 實機。
+用法：python3 tests/e2e/cloud_test.py <V9.0-b1 離線版 HTML> <private 目錄>"""
+import json, sys, os, re, time, subprocess, threading, http.server, socketserver, functools, tempfile, glob, urllib.request, hashlib
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+OFFLINE, PRIV = sys.argv[1], sys.argv[2]
+PORT = 54329
+MOCK = f'http://127.0.0.1:{PORT}'
+res = []
+def ck(name, cond, info=''):
+    res.append(bool(cond)); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond else '  → ' + str(info)[:400])); sys.stdout.flush()
+
+env = dict(os.environ, SUPABASE_URL=MOCK, SUPABASE_PUBLISHABLE_KEY='sb_publishable_test')
+subprocess.run(['node', 'scripts/build.mjs'], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+mock = subprocess.Popen(['node', 'tests/e2e/mock-supabase.mjs', str(PORT)], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+assert 'ready' in mock.stdout.readline()
+def api(path, body=None):
+    req = urllib.request.Request(MOCK + path, data=json.dumps(body or {}).encode(), headers={'content-type': 'application/json'}, method='POST')
+    return json.loads(urllib.request.urlopen(req).read() or 'null')
+def sql(q, *p): return api('/__test/sql', {'sql': q, 'params': list(p)})
+
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(H, directory=os.path.join(ROOT, 'dist'))); srv.daemon_threads = True
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f'http://127.0.0.1:{srv.server_address[1]}/'
+priv_code = {os.path.basename(f)[:-3]: open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(PRIV, 'statements', '*.js'))}
+priv_tok = json.load(open(os.path.join(PRIV, 'tokens.json'), encoding='utf-8'))
+
+try:
+  with sync_playwright() as pw:
+    br = pw.chromium.launch()
+    def newpage(w=390, h=844):
+        ctx = br.new_context(viewport={'width': w, 'height': h})
+        p = ctx.new_page(); p._errs = []; p.on('pageerror', lambda e: p._errs.append(str(e)))
+        p.set_default_timeout(30000)
+        return ctx, p
+    def login(p, email, pw):
+        p.goto(BASE); p.wait_for_selector('#jzLogin')
+        p.fill('#jzEmail', email); p.fill('#jzPw', pw); p.click('#jzLogin button[type=submit]')
+    def loaded(p): p.wait_for_function('window.JZ_CLOUD && window.JZ_CLOUD.loaded === true', timeout=90000)
+    def sync(p): return p.evaluate('JZSync.run().then(()=>JZSync.status())')
+    def text(p): return p.inner_text('#jzSyncTxt')
+    def mut(p, js): return p.evaluate('(()=>{' + js + '; return saveState("測試");})()')
+
+    # ===== 一、登入與第一次匯入 =====
+    ctx, p = newpage(); ctx.route('**/config.js', lambda r, q: r.fulfill(status=200, body='window.JZ_CONFIG={};', headers={'content-type': 'text/javascript'}))
+    p.goto(BASE); p.wait_for_function("document.body.innerText.includes('還沒有設定資料庫')")
+    ck('C1 沒有設定資料庫時清楚說明', True); ctx.close()
+
+    sql("update profiles set is_admin=false where person='zi'")
+    ctxZ, pz = newpage(); login(pz, 'zi@example.com', 'zi-pass')
+    pz.wait_for_function("document.body.innerText.includes('私人內容還沒匯入')")
+    ck('N1 非管理員、還沒匯入：請管理員先匯入，沒有匯入按鈕', pz.query_selector('#jzFile') is None)
+
+    ctxJ, pj = newpage(); pj.goto(BASE); pj.wait_for_selector('#jzLogin')
+    ck('L1 打開網址先看到登入畫面', pj.is_visible('#jzEmail') and pj.is_visible('#jzPw'))
+    ck('L2 登入前沒有任何私人內容', pj.evaluate("typeof DATA==='undefined' && typeof ASTRO_LAYER==='undefined'"))
+    pj.fill('#jzEmail', 'jun@example.com'); pj.fill('#jzPw', 'nope'); pj.click('#jzLogin button[type=submit]'); pj.wait_for_selector('.jz-err')
+    ck('L3 密碼錯誤：顯示「Email 或密碼不正確」', 'Email 或密碼不正確' in pj.inner_text('.jz-err'))
+    pj.fill('#jzEmail', 'jun@example.com'); pj.fill('#jzPw', 'jun-pass'); pj.click('#jzLogin button[type=submit]')
+    pj.wait_for_selector('#jzFile', state='attached')
+    ck('L4 管理員第一次登入：看到「匯入私人內容」', '匯入私人內容' in pj.inner_text('#jzBoot'))
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.html'); tmp.write(b'<html>not it</html>'); tmp.close()
+    pj.set_input_files('#jzFile', tmp.name); pj.wait_for_selector('.jz-err')
+    ck('I1 選錯檔案：說明要選哪個檔案', 'JunDa_ZiDa_INDIA_2027_V9.0_b1.html' in pj.inner_text('.jz-err'))
+    pj.set_input_files('#jzFile', OFFLINE); loaded(pj); sync(pj)
+    rows = sql("select r.collection, r.record_key, r.data->>'t' t, s.slug from records r join spaces s on s.id=r.space_id where collection in ('content:code','content:token')")
+    codes = {r['record_key']: r['t'] for r in rows if r['collection'] == 'content:code'}; toks = {r['record_key']: r['t'] for r in rows if r['collection'] == 'content:token'}
+    ck('I2 私人內容全部存進共同空間（%d 段、%d 個字串），內容逐字相同' % (len(codes), len(toks)), codes == priv_code and toks == priv_tok and all(r['slug'] == 'shared' for r in rows))
+    ck('A1 App 正常執行（V9.0-b1）', pj.evaluate("APP_VERSION") == 'V9.0-b1', pj._errs[:2])
+    ck('A2 私人內容已載入', pj.evaluate("typeof DATA==='object' && !!DATA.tripInfo && typeof ASTRO_LAYER==='object'"))
+    full = re.sub(r'<script>var V85_EMB=[\s\S]*?</script>\n', '', open(OFFLINE, encoding='utf-8').read(), count=1)
+    legacy_js = full[full.index('>', full.index('<script')) + 1: full.rindex('</script>')]
+    got = pj.evaluate("[...document.body.querySelectorAll('script')].filter(s=>!s.src).map(s=>s.textContent).sort((a,b)=>b.length-a.length)[0]")
+    ck('A3 組回的 App 程式和舊版逐字相同', got == legacy_js)
+    pj.wait_for_function("document.getElementById('jzSyncTxt').textContent.includes('已同步')", timeout=20000)
+    ck('A4 同步狀態列：顯示登入者與狀態', pj.is_visible('#jzSync') and '均大' in pj.inner_text('#jzSync') and '已同步' in text(pj), pj.inner_text('#jzSync'))
+    ck('A5 均大第一次開啟：這台裝置的資料上傳到雲端', sql("select count(*)::int n from records where collection like 'st:%'")[0]['n'] > 20)
+    ck('A6 沒有程式錯誤', not pj._errs, pj._errs[:3])
+    api('/__test/calls', {'reset': True}); pj.reload(); loaded(pj); sync(pj)
+    c = api('/__test/calls')
+    ck('R1 重新整理後保持登入、直接載入，不會再匯入一次', pj.evaluate('APP_VERSION') == 'V9.0-b1' and 'save_record' not in c, c)
+    pz.click('[data-act=retry]'); loaded(pz); sync(pz)
+    ck('N2 均大匯入後，姿大按「再試一次」就進入', pz.evaluate('APP_VERSION') == 'V9.0-b1' and '姿大' in pz.inner_text('#jzSync'))
+    sql("update profiles set is_admin=true where person='zi'")
+    ctxX, px = newpage(); login(px, 'x@example.com', 'x-pass'); px.wait_for_function("document.body.innerText.includes('還沒有加入旅行')")
+    ck('X1 有帳號但不在旅行空間：不載入 App', px.evaluate("typeof DATA==='undefined'")); ctxX.close()
+
+    # ===== 二、兩台裝置同步 =====
+    seed_n = lambda p: p.evaluate("STATE.expenses.filter(x=>x.id==='seed-flight-eva-2027').length")
+    ck('S0 姿大的新裝置：先下載雲端資料，預設機票不會重複', seed_n(pz) == 1 and sql("select count(*)::int n from conflicts")[0]['n'] == 0)
+    mut(pj, "STATE.expenses.push({id:'t-lunch',date:'2027-02-24',city:'德里',name:'測試午餐',cat:'餐飲',cur:'INR',amount:500,twd:190,payer:'jun',paid:true})")
+    st = sync(pj)
+    ck('S1 均大新增花費：上傳到共同空間', len(sql("select 1 from records r join spaces s on s.id=r.space_id where s.slug='shared' and collection='st:expenses' and record_key='t-lunch'")) == 1 and '已同步' in st['short'], st)
+    pz.evaluate("window.__rr=0; const o=rerenderCurrent; window.rerenderCurrent=function(){ window.__rr++; return o.apply(this,arguments); }")
+    sync(pz); pz.wait_for_timeout(500)
+    ck('S2 姿大同步後看到均大新增的花費', pz.evaluate("STATE.expenses.some(x=>x.id==='t-lunch' && x.twd===190)"))
+    pz.evaluate("render('budget')")
+    ck('S3 花費頁面顯示這筆', '測試午餐' in pz.inner_text('#v-budget'))
+    ck('S4 收到新資料後自動更新畫面', pz.evaluate('window.__rr') >= 1)
+    ck('S5 收到的資料也存在姿大這台裝置', 't-lunch' in pz.evaluate("localStorage.getItem('ella-india-2027-v1')"))
+    # 私人與共同
+    mut(pj, "STATE.flowJournal.jun.d01='均大的私人流日'; STATE.flowJournal.shared.d01='兩人共同的流日'"); sync(pj); sync(pz)
+    ck('P1 均大的私人日誌：只存在均大的私人空間', sql("select s.slug from records r join spaces s on s.id=r.space_id where collection='st:flow_journal' and data->>'v'='均大的私人流日'") == [{'slug': 'jun'}])
+    ck('P2 姿大的裝置收不到均大的私人日誌', pz.evaluate("!((STATE.flowJournal||{}).jun||{}).d01"))
+    ck('P3 共同流日：姿大收得到', pz.evaluate("((STATE.flowJournal||{}).shared||{}).d01") == '兩人共同的流日')
+    leak = pz.evaluate("JZ_CLOUD.sb.from('records').select('record_key').eq('collection','st:flow_journal').then(r=>(r.data||[]).length)")
+    ck('P4 姿大直接查資料庫也讀不到均大的私人日誌', leak == 1, leak)
+    mut(pz, "STATE.flowJournal.zi=STATE.flowJournal.zi||{}; STATE.flowJournal.zi.d02='姿大的私人流日'"); sync(pz); sync(pj)
+    ck('P5 姿大的私人日誌：只在姿大的空間，均大收不到', sql("select s.slug from records r join spaces s on s.id=r.space_id where data->>'v'='姿大的私人流日'") == [{'slug': 'zi'}] and pj.evaluate("!((STATE.flowJournal||{}).zi||{}).d02"))
+    # 離線、衝突
+    ctxJ.set_offline(True); ctxZ.set_offline(True)
+    mut(pj, "STATE.notes.d03='均大離線時寫的'"); mut(pz, "STATE.notes.d03='姿大離線時寫的'")
+    pj.wait_for_timeout(2500)
+    ck('O1 離線時狀態列顯示「離線・待同步」，不會顯示已同步', '離線' in text(pj) and '已同步' not in text(pj), text(pj))
+    ck('O2 離線時修改照常存在這台裝置', '均大離線時寫的' in pj.evaluate("localStorage.getItem('ella-india-2027-v1')"))
+    ctxJ.set_offline(False); sync(pj)
+    ctxZ.set_offline(False); st = sync(pz)
+    ck('K1 兩台裝置離線都改了同一則筆記：顯示「需合併」', '需合併 1' in st['short'] and '需合併' in text(pz), st)
+    ck('K2 雲端維持先上傳的版本，不被覆蓋', sql("select data->>'v' v from records where collection='st:notes' and record_key='d03'")[0]['v'] == '均大離線時寫的')
+    ck('K3 姿大的版本保留在這台裝置，也登記在雲端衝突區', pz.evaluate("STATE.notes.d03") == '姿大離線時寫的' and sql("select count(*)::int n from conflicts where resolved_at is null and local_data->>'v'='姿大離線時寫的'")[0]['n'] == 1)
+    pz.click('#jzSyncBtn'); pz.wait_for_selector('#jzSyncPanel .jz-cf')
+    panel = pz.inner_text('#jzSyncPanel')
+    ck('K4 合併畫面並排顯示兩個版本、修改人', '均大離線時寫的' in panel and '姿大離線時寫的' in panel and '這台裝置的版本' in panel and '雲端的版本（均大' in panel, panel[:300])
+    pz.screenshot(path='/tmp/jz_conflict.png')
+    pz.click('#jzSyncPanel [data-jz=both]'); pz.wait_for_function("!document.querySelector('#jzSyncPanel .jz-cf')")
+    v = sql("select data->>'v' v from records where collection='st:notes' and record_key='d03'")[0]['v']
+    ck('K5 選「兩個都保留」：兩段文字都在雲端', '均大離線時寫的' in v and '姿大離線時寫的' in v, v)
+    sync(pj)
+    ck('K6 均大同步後也看到兩段文字', '姿大離線時寫的' in pj.evaluate("STATE.notes.d03"))
+    pz.click('#jzSyncPanel [data-jz=close]')
+    # 自動合併
+    ctxJ.set_offline(True); ctxZ.set_offline(True)
+    mut(pj, "STATE.hotelStatus.h1=Object.assign({},STATE.hotelStatus.h1,{paid:true})"); mut(pz, "STATE.hotelStatus.h1=Object.assign({},STATE.hotelStatus.h1,{booking:'待補'})")
+    ctxJ.set_offline(False); ctxZ.set_offline(False); sync(pj); sync(pz); sync(pj)
+    hj, hz = pj.evaluate("STATE.hotelStatus.h1"), pz.evaluate("STATE.hotelStatus.h1")
+    ck('M1 兩人改同一間住宿的不同欄位：自動合併，不用選', hj.get('paid') is True and hj.get('booking') == '待補' and hz == hj and sql("select count(*)::int n from conflicts where resolved_at is null")[0]['n'] == 0, (hj, hz))
+    # 離線新增 50 筆
+    ctxZ.set_offline(True)
+    pz.evaluate("for(let i=0;i<50;i++){ STATE.expenses.push({id:'off-'+i,name:'離線第'+i+'筆',twd:i+1,paid:true}); saveState(''); }")
+    ctxZ.set_offline(False); sync(pz); sync(pj)
+    n = sql("select count(*)::int n, count(distinct record_key)::int d from records where collection='st:expenses' and record_key like 'off-%'")[0]
+    ck('M2 離線新增 50 筆：恢復網路後全部上傳，沒有重複、沒有遺漏', n['n'] == 50 and n['d'] == 50, n)
+    ck('M3 均大也收到這 50 筆', pj.evaluate("STATE.expenses.filter(x=>/^off-/.test(x.id)).length") == 50)
+    # 上傳失敗、回應遺失
+    api('/__test/fail', {'fn': 'save_records', 'n': 1, 'mode': 'before'})
+    mut(pj, "STATE.notes.d04='上傳失敗測試'"); st = sync(pj)
+    ck('F1 上傳失敗：顯示「同步失敗」，不顯示已同步', '同步失敗' in st['short'] and '已同步' not in text(pj), st)
+    ck('F2 上傳失敗時資料仍在這台裝置', '上傳失敗測試' in pj.evaluate("localStorage.getItem('ella-india-2027-v1')"))
+    st = sync(pj)
+    ck('F3 重試後上傳成功', '已同步' in st['short'] and len(sql("select 1 from records where record_key='d04' and data->>'v'='上傳失敗測試'")) == 1, st)
+    api('/__test/fail', {'fn': 'save_records', 'n': 1, 'mode': 'after'})
+    mut(pj, "STATE.expenses.push({id:'t-dup',name:'重送測試',twd:5})"); sync(pj); st = sync(pj)
+    ck('F4 回應遺失後重送：雲端只存一筆、版本 1', sql("select count(*)::int n, max(version) v from records where record_key='t-dup'")[0] == {'n': 1, 'v': 1} and '已同步' in st['short'], sql("select version from records where record_key='t-dup'"))
+    # 刪除
+    mut(pj, "STATE.expenses=STATE.expenses.filter(x=>x.id!=='t-lunch')"); sync(pj); sync(pz)
+    r = sql("select deleted_at is not null d, data->'v'->>'name' n from records where record_key='t-lunch'")[0]
+    ck('D1 刪除一筆：雲端只加刪除標記，內容保留可復原', r == {'d': True, 'n': '測試午餐'}, r)
+    ck('D2 姿大同步後這筆也消失', pz.evaluate("!STATE.expenses.some(x=>x.id==='t-lunch')"))
+    mut(pj, "STATE.expenses=STATE.expenses.filter(x=>!/^off-/.test(x.id))"); st = sync(pj)
+    ck('D3 一次刪除 50 筆：先暫停，請你確認', '刪除待確認' in st['short'] and sql("select count(*)::int n from records where record_key like 'off-%' and deleted_at is null")[0]['n'] == 50, st)
+    pj.click('#jzSyncBtn'); pj.wait_for_selector('#jzSyncPanel [data-jz=delno]'); pj.click('#jzSyncPanel [data-jz=delno]')
+    pj.wait_for_function("STATE.expenses.filter(x=>/^off-/.test(x.id)).length===50"); pj.wait_for_timeout(800)
+    ck('D4 選「不要刪」：50 筆從雲端拿回來', pj.evaluate("STATE.expenses.filter(x=>/^off-/.test(x.id)).length") == 50 and '已同步' in sync(pj)['short'])
+    pj.click('#jzSyncPanel [data-jz=close]')
+    # 第二台均大裝置、換人登入
+    ctx2, p2 = newpage(); login(p2, 'jun@example.com', 'jun-pass'); loaded(p2); sync(p2)
+    ck('E1 均大的第二台裝置：一打開就有全部資料（含私人日誌）', p2.evaluate("STATE.expenses.filter(x=>/^off-/.test(x.id)).length===50 && STATE.flowJournal.jun.d01==='均大的私人流日' && STATE.notes.d03.includes('姿大離線時寫的')"))
+    ck('E2 新裝置不會製造衝突或重複', sql("select count(*)::int n from conflicts where resolved_at is null")[0]['n'] == 0 and seed_n(p2) == 1)
+    ck('E3 新裝置的人物預設為登入者', p2.evaluate("STATE.whoV81") == 'jun')
+    p2.click('#jzLogout'); p2.wait_for_selector('#jzLogin')
+    ck('E3b 登出後回到登入畫面，登入資料已清除', p2.evaluate("localStorage.getItem('jz-auth')") is None)
+    p2.fill('#jzEmail', 'zi@example.com'); p2.fill('#jzPw', 'zi-pass'); p2.click('#jzLogin button[type=submit]'); loaded(p2); sync(p2)
+    ck('E4 同一台裝置換姿大登入：看不到均大的私人日誌', p2.evaluate("!((STATE.flowJournal||{}).jun||{}).d01") and p2.evaluate("STATE.flowJournal.zi.d02") == '姿大的私人流日')
+    ck('E5 均大在這台裝置的資料另存，沒有刪除', p2.evaluate("!!localStorage.getItem('ella-india-2027-v1@'+JSON.parse(atob(JSON.parse(localStorage.getItem('jz-auth')).access_token.split('.')[1])).sub)") is False and p2.evaluate("Object.keys(localStorage).some(k=>k.startsWith('ella-india-2027-v1@'))"))
+    p2.click('#jzLogout'); p2.wait_for_selector('#jzLogin')
+    p2.fill('#jzEmail', 'jun@example.com'); p2.fill('#jzPw', 'jun-pass'); p2.click('#jzLogin button[type=submit]'); loaded(p2)
+    ck('E6 換回均大：均大的私人日誌回來了', p2.evaluate("STATE.flowJournal.jun.d01") == '均大的私人流日')
+    # 資料安全中心、畫面
+    pj.evaluate("document.getElementById('v80SaveBadge').click()"); pj.wait_for_timeout(500)
+    ck('U1 資料安全中心改成顯示帳號同步狀態', '雲端同步（帳號登入）' in pj.inner_text('body') and '需用 Artifact 連結' not in pj.inner_text('#v80CloudCard'))
+    ck('U2 標題列的儲存狀態也顯示雲端狀態', '☁' in pj.inner_text('#v80SaveBadge'))
+    for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
+        ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
+    over = {}
+    for w in (320, 390, 768):
+        c, p = newpage(w, 800); login(p, 'zi@example.com', 'zi-pass'); loaded(p)
+        p.click('#jzSyncBtn'); p.wait_for_selector('#jzSyncPanel .jz-sheet')
+        over[w] = p.evaluate("document.documentElement.scrollWidth>innerWidth+1 || [...document.querySelectorAll('#jzSync *,#jzSyncPanel *')].some(e=>e.getBoundingClientRect().right>innerWidth+1)")
+        if w == 390:
+            small = p.evaluate("[...document.querySelectorAll('#jzSyncPanel button')].filter(b=>b.getBoundingClientRect().height<44).length")
+            p.screenshot(path='/tmp/jz_panel.png')
+            p.click('#jzSyncPanel [data-jz=close]'); p.screenshot(path='/tmp/jz_bar.png')
+        c.close()
+    ck('W1 狀態列與同步面板：320／390／768 寬度沒有超出', not any(over.values()), over)
+    lov, lsmall = {}, 0
+    for w in (320, 375, 390, 430, 768, 1440):
+        c, p = newpage(w, 900); p.goto(BASE); p.wait_for_selector('#jzLogin')
+        lov[w] = p.evaluate("document.documentElement.scrollWidth>innerWidth+1 || [...document.querySelectorAll('#jzBoot *')].some(e=>e.getBoundingClientRect().right>innerWidth+1)")
+        lsmall += p.evaluate("[...document.querySelectorAll('#jzBoot input:not([type=checkbox])')].filter(i=>parseFloat(getComputedStyle(i).fontSize)<16).length")
+        c.close()
+    ck('W3 登入畫面 320–1440 六種寬度沒有超出', not any(lov.values()), lov)
+    ck('W4 登入輸入框字級 ≥16px（iPhone 不會自動放大）', lsmall == 0, lsmall)
+    ck('W2 面板按鈕高度 ≥ 44px', small == 0, small)
+    br.close()
+finally:
+    mock.terminate(); srv.shutdown()
+print(f'\n{len(res) - sum(res)} fail / {len(res)}')
+sys.exit(0 if all(res) else 1)

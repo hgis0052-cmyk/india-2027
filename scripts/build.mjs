@@ -1,4 +1,4 @@
-// npm run build        → dist/：可公開部署的版本（目前是準備中頁面，私人資料接上雲端後才放完整 App）
+// npm run build        → dist/：可公開部署的版本（登入外殼＋同步程式＋不含私人內容的 App；私人內容登入後從資料庫下載）
 // npm run build:full   → build-private/index.html：完整版，含私人資料，只在本機，不部署
 import fs from 'fs'; import path from 'path'; import crypto from 'crypto';
 import { ROOT, assembleFull } from './assemble.mjs';
@@ -23,12 +23,12 @@ if (full) {
   const TAG = '<script>@@APP@@</script>';
   if (tpl.split(TAG).length !== 2) throw new Error('template.html 需要剛好一個 ' + TAG);
   const index = tpl.replace('<head>', '<head>\n<meta name="robots" content="noindex, nofollow">')
-    .replace(TAG, '<script src="/config.js"></script>\n<script src="/vendor/supabase.js"></script>\n<script src="/boot.js"></script>');
+    .replace(TAG, '<script src="/config.js"></script>\n<script src="/vendor/supabase.js"></script>\n<script src="/sync-core.js"></script>\n<script src="/sync.js"></script>\n<script src="/boot.js"></script>');
   fs.writeFileSync(path.join(out, 'index.html'), index);
   const order = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/app/order.json'), 'utf8'));
   fs.writeFileSync(path.join(out, 'app-public.txt'), order.map(f => fs.readFileSync(path.join(ROOT, 'src/app', f), 'utf8')).join(''));
   fs.copyFileSync(path.join(ROOT, 'src/app/private-layout.json'), path.join(out, 'private-layout.json'));
-  fs.copyFileSync(path.join(ROOT, 'src/boot/boot.js'), path.join(out, 'boot.js'));
+  for (const f of ['boot.js', 'sync-core.js', 'sync.js']) fs.copyFileSync(path.join(ROOT, 'src/boot', f), path.join(out, f));
   fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(out, 'vendor/supabase.js'));
   const cfg = { url: process.env.SUPABASE_URL || '', key: process.env.SUPABASE_PUBLISHABLE_KEY || '', env: process.env.VERCEL_ENV || 'local' };

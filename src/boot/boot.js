@@ -102,7 +102,7 @@
         var shared = (sp.data || []).filter(function (x) { return x.slug === 'shared'; })[0];
         if (!p.data || !shared) { message('這個帳號還沒有加入旅行', '這個帳號登入成功，但還沒有被加入你們的旅行空間。請管理員在資料庫完成設定。', [['logout', '登出']]); return; }
         ctx = { user: s.user, profile: p.data, spaces: sp.data, shared: shared };
-        window.JZ_CLOUD = { sb: sb, user: s.user, profile: p.data, spaces: sp.data, shared: shared, env: CFG.env || '', device: deviceId(), logout: logout };
+        window.JZ_CLOUD = { sb: sb, user: s.user, profile: p.data, spaces: sp.data, shared: shared, env: CFG.env || '', device: deviceId(), logout: function () { if (!box) mount(); logout(); } };
         return loadApp();
       });
     }).catch(function (e) { message('讀取失敗', '暫時讀不到資料：' + ((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
@@ -151,15 +151,21 @@
     }).catch(function (e) { message('載入失敗', String((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
   }
   function run(js) {
-    var st = document.getElementById('jzBootCss');
-    box.remove(); box = null;
+    var go = function () {
+      if (box) { box.remove(); box = null; }
+      var s = document.createElement('script'); s.textContent = js; document.body.appendChild(s);
+      if (window.JZSync) window.JZSync.attach(); else trialBar();
+      window.JZ_CLOUD.loaded = true;
+    };
+    if (!window.JZSync) { go(); return; }
+    loading('正在同步你們的資料…');
+    window.JZSync.prepare(window.JZ_CLOUD).then(go, go);
+  }
+  function trialBar() { // 同步程式沒有載入時的備用提示
     var bar = document.createElement('div'); bar.id = 'jzTrial'; bar.setAttribute('role', 'note');
-    bar.innerHTML = '<span><b>試用版</b>：在這裡新增的資料還不會同步，也不會出現在原本的網站。請繼續在原本的網站記錄。</span><button type="button" id="jzLogout">登出 ' + esc(ctx.profile.display_name) + '</button>';
+    bar.innerHTML = '<span><b>試用版</b>：同步功能沒有載入，在這裡新增的資料只存在這台裝置。請繼續在原本的網站記錄。</span><button type="button" id="jzLogout">登出 ' + esc(ctx.profile.display_name) + '</button>';
     document.body.insertBefore(bar, document.body.firstChild);
-    document.getElementById('jzLogout').addEventListener('click', function () { if (!box) mount(); logout(); });
-    if (st) { /* 保留樣式給試用橫幅 */ }
-    var s = document.createElement('script'); s.textContent = js; document.body.appendChild(s);
-    window.JZ_CLOUD.loaded = true;
+    document.getElementById('jzLogout').addEventListener('click', function () { window.JZ_CLOUD.logout(); });
   }
 
   // ---------- 匯入（管理員，只做一次） ----------

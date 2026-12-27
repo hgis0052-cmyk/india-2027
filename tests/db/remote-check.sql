@@ -70,7 +70,29 @@ begin
   out := out || case when ok then 'PASS' else 'FAIL' end || ' D2 外人看不到兩人身分；'; if ok then pass := pass + 1; else fail := fail + 1; end if;
   begin r := public.save_record(ss, 'expense', 'e9', '{}'::jsonb, 0, 'chk'); ok := false; exception when others then ok := true; end;
   out := out || case when ok then 'PASS' else 'FAIL' end || ' D3 外人寫入被拒；'; if ok then pass := pass + 1; else fail := fail + 1; end if;
+  begin r := public.save_records(jsonb_build_array(jsonb_build_object('space', ss, 'collection', 'st:notes', 'key', 'd9', 'data', '{"v":1}'::jsonb))); ok := r->0->>'status' = 'error'; exception when others then ok := true; end;
+  out := out || case when ok then 'PASS' else 'FAIL' end || ' D4 外人批次寫入被拒；'; if ok then pass := pass + 1; else fail := fail + 1; end if;
   execute 'reset role';
+
+  -- 第 4 批：同步
+  perform set_config('request.jwt.claims', json_build_object('sub', ju, 'role', 'authenticated')::text, true); execute 'set local role authenticated';
+  r := public.save_records(jsonb_build_array(
+    jsonb_build_object('space', ss, 'collection', 'st:expenses', 'key', 'x1', 'data', '{"v":{"id":"x1"}}'::jsonb, 'base_version', 0),
+    jsonb_build_object('space', sz, 'collection', 'st:flow_journal', 'key', 'd1', 'data', '{"v":"x"}'::jsonb, 'base_version', 0)), 'chk');
+  ok := r->0->>'status' = 'created' and r->1->>'status' = 'error';
+  out := out || case when ok then 'PASS' else 'FAIL' end || ' M1 批次寫入：各筆各自成功或被拒；'; if ok then pass := pass + 1; else fail := fail + 1; end if;
+  r := public.save_record(ss, 'expense', 'e1', '{"twd":999}'::jsonb, 1, 'chk', false, false);
+  ok := r->>'status' = 'conflict' and r->>'conflict_id' is null and (r->'data'->>'twd')::int = 200;
+  out := out || case when ok then 'PASS' else 'FAIL' end || ' M2 先試合併：回傳雲端內容、不登記衝突；'; if ok then pass := pass + 1; else fail := fail + 1; end if;
+  r := public.save_record(ss, 'expense', 'e1', '{"twd":999}'::jsonb, 1, 'chk', false, true);
+  r := public.resolve_conflict((r->>'conflict_id')::uuid, 'mine', 'chk', '{"twd":555}'::jsonb);
+  execute 'select (data->>''twd'')::int from public.records where record_key = ''e1''' into n; ok := (n = 555);
+  out := out || case when ok then 'PASS' else 'FAIL' end || ' M3 保留我的（帶目前內容）；'; if ok then pass := pass + 1; else fail := fail + 1; end if;
+  execute 'reset role';
+  ok := not has_function_privilege('anon', 'public.save_records(jsonb,text)', 'execute')
+    and not has_function_privilege('anon', 'public.save_record(uuid,text,text,jsonb,int,text,boolean,boolean)', 'execute')
+    and has_function_privilege('authenticated', 'public.save_records(jsonb,text)', 'execute');
+  out := out || case when ok then 'PASS' else 'FAIL' end || ' M4 新函式只給登入者使用；'; if ok then pass := pass + 1; else fail := fail + 1; end if;
 
   raise exception 'RESULT % fail / % ｜%', fail, pass + fail, out;
 end $$;

@@ -152,6 +152,52 @@ r = await q('zi', "insert into migration_runs (export_id, owner, stage) values (
 ck('K 寫入自己的搬家紀錄：成功', !r.err, JSON.stringify(r));
 r = await q('zi', "insert into migration_runs (user_id, export_id) values ($1,'m2')", [ids.jun]);
 ck('K 冒用別人名義寫搬家紀錄：被拒絕', !!r.err, JSON.stringify(r));
+// M. 第 4 批：同步用的寫入
+const save2 = (who, space, col, key, data, base, del = false, log = true) => q(who, 'select public.save_record($1,$2,$3,$4::jsonb,$5,$6,$7,$8) as r', [space, col, key, JSON.stringify(data), base, 'dev-' + who, del, log]).then(x => x.err ? x : x.rows[0].r);
+const openConf = async () => (await q('postgres', 'select count(*)::int n from conflicts where resolved_at is null')).rows[0].n;
+await save2('jun', S.shared, 'st:notes', 'd05', { v: '甲' }, 0);
+await save2('jun', S.shared, 'st:notes', 'd05', { v: '乙' }, 1);
+let before = await openConf();
+r = await save2('zi', S.shared, 'st:notes', 'd05', { v: '丙' }, 1, false, false);
+ck('M 先試合併（不登記衝突）：回報衝突並附上雲端目前內容', r.status === 'conflict' && r.data && r.data.v === '乙' && r.version === 2 && r.conflict_id === null, JSON.stringify(r));
+ck('M 先試合併時，衝突區不會多出紀錄', (await openConf()) === before);
+r = await save2('zi', S.shared, 'st:notes', 'd05', { v: '丙' }, 1, false, true);
+ck('M 合併不了才登記衝突：回傳衝突編號', r.status === 'conflict' && typeof r.conflict_id === 'string' && (await openConf()) === before + 1, JSON.stringify(r));
+const c3 = r.conflict_id;
+r = await q('zi', 'select public.resolve_conflict($1,$2,$3,$4::jsonb) r', [c3, 'both', 'dev-zi', JSON.stringify({ v: '乙\n—— 另一個版本 ——\n丙' })]);
+ck('M 兩段文字合在一起保留：寫入合併後的內容', r.rows && r.rows[0].r.status === 'resolved' && r.rows[0].r.version === 3, JSON.stringify(r));
+r = await q('jun', "select data, version from records where record_key='d05'");
+ck('M 合併後兩段文字都在、版本 3', r.rows[0].data.v.includes('乙') && r.rows[0].data.v.includes('丙') && r.rows[0].version === 3, JSON.stringify(r));
+r = await save2('jun', S.shared, 'st:notes', 'd05', { v: '丁' }, 2, false, true);
+r = await q('jun', 'select public.resolve_conflict($1,$2,$3,$4::jsonb) r', [r.conflict_id, 'mine', 'dev-jun', JSON.stringify({ v: '丁（再改過）' })]);
+r = await q('jun', "select data, version from records where record_key='d05'");
+ck('M 保留我的：寫入這台裝置目前的內容', r.rows[0].data.v === '丁（再改過）' && r.rows[0].version === 4, JSON.stringify(r));
+const items = [
+  { space: S.shared, collection: 'st:expenses', key: 'x1', data: { v: { id: 'x1', twd: 100 } }, base_version: 0 },
+  { space: S.zi, collection: 'st:flow_journal', key: 'd01', data: { v: '均大寫不進姿大的空間' }, base_version: 0 },
+  { space: S.shared, collection: 'st:expenses', key: 'x2', data: { v: { id: 'x2', twd: 200 } }, base_version: 0 },
+  { space: S.shared, collection: 'content:x', key: 'k', data: { v: 1 }, base_version: 0 },
+  { space: S.shared, collection: 'st:notes', key: 'd05', data: { v: '舊版本號' }, base_version: 1 }];
+await q('postgres', "update profiles set is_admin=false where person='jun'");
+r = await q('jun', 'select public.save_records($1::jsonb,$2) r', [JSON.stringify(items), 'dev-jun']);
+await q('postgres', "update profiles set is_admin=true where person='jun'");
+const res = r.rows && r.rows[0].r;
+ck('M 批次寫入：每筆各自回報結果', Array.isArray(res) && res.length === 5 && res.map(x => x.status).join() === 'created,error,created,error,conflict', JSON.stringify(res));
+ck('M 批次裡被拒絕的那筆不影響其他筆', (await q('jun', "select count(*)::int n from records where collection='st:expenses'")).rows[0].n === 2);
+ck('M 批次寫入預設不登記衝突', res && res[4].conflict_id === null && res[4].data.v === '丁（再改過）', JSON.stringify(res && res[4]));
+r = await q('jun', 'select public.save_records($1::jsonb,$2) r', [JSON.stringify(items.slice(0, 1).concat(items.slice(2, 3))), 'dev-jun']);
+ck('M 同一批重送：不重複、回報相同', r.rows[0].r.every(x => x.status === 'same') && (await q('jun', "select count(*)::int n from records where collection='st:expenses'")).rows[0].n === 2, JSON.stringify(r.rows[0].r));
+r = await q('anon', 'select public.save_records($1::jsonb) r', [JSON.stringify(items)]);
+ck('M 未登入不能批次寫入', !!r.err, JSON.stringify(r));
+r = await q('jun', 'select public.save_records($1::jsonb) r', [JSON.stringify(Array.from({ length: 201 }, (_, i) => ({ space: S.shared, collection: 'st:t', key: 'k' + i, data: { v: i } })))]);
+ck('M 一批超過 200 筆：拒絕', !!r.err, JSON.stringify(r).slice(0, 200));
+r = await q('x', 'select public.save_records($1::jsonb) r', [JSON.stringify(items.slice(0, 1))]);
+ck('M 不在空間裡的人批次寫入：每筆都被拒絕', r.rows && r.rows[0].r[0].status === 'error', JSON.stringify(r));
+r = await q('jun', 'select public.save_records($1::jsonb) r', [JSON.stringify([{ space: S.shared, collection: 'st:expenses', key: 'x1', data: { v: { id: 'x1', twd: 100 } }, base_version: 1, deleted: true }])]);
+r = await q('jun', "select deleted_at is not null d, data from records where record_key='x1'");
+ck('M 批次刪除：只加標記，內容保留', r.rows[0].d === true && r.rows[0].data.v.twd === 100, JSON.stringify(r));
+r = await q('anon', "select has_function_privilege('anon','public.save_records(jsonb,text)','execute') a, has_function_privilege('anon','public.save_record(uuid,text,text,jsonb,int,text,boolean,boolean)','execute') b");
+ck('M 未登入的角色沒有新函式的執行權', r.rows && r.rows[0].a === false && r.rows[0].b === false, JSON.stringify(r));
 // L. 合併版 setup-all.sql 可以一次執行
 const db2 = new PGlite(); await db2.exec(sqlFile('tests/db/supabase-shim.sql'));
 try { await db2.exec(sqlFile('supabase/setup-all.sql')); const n = (await db2.query("select count(*)::int n from information_schema.tables where table_schema='public'")).rows[0].n; ck('L supabase/setup-all.sql 一次執行成功（' + n + ' 張表）', n === 10, n); }
