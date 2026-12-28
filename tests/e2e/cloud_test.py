@@ -262,17 +262,53 @@ try:
     ck('B2 新章放進資料庫後重新開啟：均大 36、姿大 36、共同 18 章，共 90 章', pj.evaluate("[v81BChapters('jun').length, v81BChapters('zi').length, v81BChapters('syn').length]") == [36, 36, 18])
     ck('B3 新章每章都有星盤依據與生命實踐', pj.evaluate("v81BChapters('zi').slice(11).concat(v81BChapters('syn').slice(6)).every(c=>c.basis.length>=2 && /晨間/.test(c.paras.join('')) && /晚間/.test(c.paras.join('')))"))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
-    qb = pj.evaluate("[...document.querySelectorAll('#v-home .v92-q > span')].map(b=>b.textContent.trim())")
-    ck('Q1 首頁有四個快速按鈕', qb == ['記一筆', '拍照', '今天行程', '緊急'], qb)
-    pj.click('.v92-q[data-v80go="itin"]'); pj.wait_for_timeout(500)
-    ck('Q2 「今天行程」打開行程頁', pj.evaluate("document.querySelector('.view.active').id") == 'v-itin')
-    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400); pj.click('.v92-q[data-sub="emergency"]'); pj.wait_for_timeout(500)
-    ck('Q3 「緊急」打開緊急求助頁', '緊急' in pj.inner_text('#v-sub'))
-    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400); pj.click('.v92-q[data-v81quick="expense"]'); pj.wait_for_timeout(600)
-    ck('Q4 「記一筆」打開花費表單', pj.evaluate("(()=>{const f=[...document.querySelectorAll('#v-sub input,#v-sub button')].find(e=>/記一筆/.test(e.textContent||'')); return !!f && f.getBoundingClientRect().top < innerHeight;})()"))
-    pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
-    with pj.expect_file_chooser(timeout=3000) as fc: pj.click('.v92-q[data-v81quick="photo"]')
-    ck('Q5 「拍照」打開相機／選照片', fc.value is not None)
+    QL = "[...document.querySelectorAll('#v-home .v98-t b')].map(b=>b.textContent.trim())"
+    phases = {}
+    for m in ('before', 'during', 'goa', 'after'):
+        pj.evaluate("STATE.homeModeV80='" + m + "'; render('home')"); pj.wait_for_timeout(250); phases[m] = pj.evaluate(QL)
+    ck('Q1 四格快捷依旅行階段切換', phases == {'before': ['待辦事項', '預訂管理', '快速記帳', '旅行預習'], 'during': ['下一站導航', '電子票券', '快速記帳', '旅行翻譯'], 'goa': ['今日能量', '靈魂之書', '旅行相簿', '生命日誌'], 'after': ['旅行相簿', '最終分帳', '智慧收藏', '生命紀念冊']}, phases)
+    main4 = pj.evaluate("[...document.querySelectorAll('#v-home .u83-m4 h3')].map(h=>h.textContent.trim())")
+    ck('Q2 四格不含緊急與拍照，也不和下方四大入口同名', all(not set(v) & {'緊急', '拍照'} | (set(v) & set(main4)) for v in phases.values()), main4)
+    def tile(m, label):
+        pj.click('nav button[data-go="home"]'); pj.evaluate("STATE.homeModeV80='" + m + "'; render('home')"); pj.wait_for_timeout(200)
+        pj.locator('#v-home .v98-t', has=pj.locator('b', has_text=label)).first.click(); pj.wait_for_timeout(450)
+        return pj.evaluate("({v:document.querySelector('.view.active').id, sub:(typeof currentSub2!=='undefined'?currentSub2:''), lv:(typeof v74View!=='undefined'?v74View:''), as:(typeof astroSub!=='undefined'?astroSub:''), t:(document.querySelector('.view.active')||{}).innerText.slice(0,200), split:(()=>{const h=[...document.querySelectorAll('#v-sub h3')].find(x=>x.textContent.trim()==='雙人分帳'); if(!h) return false; const r=h.getBoundingClientRect(); return r.top>-5 && r.top<innerHeight;})()})")
+    goes = {}
+    for m, label, ok in (('before', '待辦事項', lambda r: '行前準備' in r['t']), ('before', '預訂管理', lambda r: '預訂' in r['t']),
+                         ('before', '旅行預習', lambda r: r['lv'] == 'today'), ('during', '電子票券', lambda r: '票券' in r['t'] or '文件' in r['t']),
+                         ('during', '旅行翻譯', lambda r: '翻譯' in r['t']), ('goa', '今日能量', lambda r: r['v'] == 'v-sub' and '流日' in r['t']),
+                         ('goa', '靈魂之書', lambda r: r['sub'] == 'astro' and '均大的靈魂使用說明書' in r['t']), ('goa', '旅行相簿', lambda r: '相簿' in r['t'] or '照片' in r['t']),
+                         ('goa', '生命日誌', lambda r: '日誌' in r['t']), ('after', '最終分帳', lambda r: r['sub'] == 'expenses' and r['split']),
+                         ('after', '智慧收藏', lambda r: r['lv'] == 'v81:fav'), ('after', '生命紀念冊', lambda r: r['sub'] == 'memorial')):
+        r = tile(m, label); goes[label] = bool(ok(r))
+    pj.click('nav button[data-go="home"]'); pj.evaluate("STATE.homeModeV80='before'; render('home')"); pj.wait_for_timeout(200)
+    pj.click('#v-home .v98-t[data-v81quick="expense"]'); pj.wait_for_timeout(600)
+    goes['快速記帳'] = pj.evaluate("(()=>{const f=[...document.querySelectorAll('#v-sub input,#v-sub button')].find(e=>/記一筆/.test(e.textContent||'')); return !!f && f.getBoundingClientRect().top < innerHeight;})()")
+    ck('Q3 每一格都打開原本就有的頁面（共 13 種）', all(goes.values()), goes)
+    pj.click('#v98Sos'); pj.wait_for_timeout(400)
+    sos1 = '緊急' in pj.inner_text('#v-sub'); pj.evaluate("setTab('itin')"); pj.wait_for_timeout(300); pj.click('#v98Sos'); pj.wait_for_timeout(400)
+    ck('Q4 標題列的 SOS 在任何頁面都能一鍵打開緊急求助', sos1 and '緊急' in pj.inner_text('#v-sub'))
+    pj.evaluate("setTab('itin')"); pj.wait_for_timeout(300)
+    with pj.expect_file_chooser(timeout=3000) as fc: pj.click('#v-itin [data-v98photo]')
+    pj.click('nav button[data-go="home"]'); pj.evaluate("STATE.homeModeV80='auto'; render('home')"); pj.wait_for_timeout(300)
+    with pj.expect_file_chooser(timeout=3000) as fc2: pj.click('#v-home .v81h-tool[data-v81quick="photo"]')
+    ck('Q5 拍照保留在旅行工具箱，並加到今日探險的現場快速列', fc.value is not None and fc2.value is not None)
+    pj.click('[data-v98act="edit"]'); pj.wait_for_selector('#v98Ed'); pj.check('input[name="v98m"][value="custom"]')
+    for i, k in enumerate(('photo', 'weather', 'expense', 'phrase')): pj.select_option('[data-v98slot="%d"]' % i, k)
+    pj.click('[data-v98act="save"]'); pj.wait_for_timeout(400); sync(pj)
+    mine = pj.evaluate(QL); pz.evaluate("render('home')"); pz.wait_for_timeout(300); other = pz.evaluate(QL)
+    rec = sql("select data from records where collection='st:quick_v98' and record_key='jun'")
+    ck('Q6 自訂四格：均大排的只改均大自己的，姿大仍是自動；設定有同步到雲端', mine == ['拍照', '天氣', '快速記帳', '旅行翻譯'] and other != mine and len(rec) == 1, (mine, other, len(rec)))
+    pj.click('[data-v98act="edit"]'); pj.wait_for_selector('#v98Ed'); pj.select_option('[data-v98slot="1"]', 'photo'); pj.click('[data-v98act="save"]'); pj.wait_for_timeout(300)
+    dup_blocked = pj.evaluate(QL) == mine
+    pj.check('input[name="v98m"][value="auto"]'); pj.select_option('[data-v98slot="1"]', 'weather'); pj.click('[data-v98act="save"]'); pj.wait_for_timeout(300)
+    ck('Q7 重複的格子不能存；可以改回依旅行階段自動切換', dup_blocked and pj.evaluate("v98Pref().mode") == 'auto', pj.evaluate(QL))
+    wq = {}
+    for w in (320, 390):
+        pj.set_viewport_size({'width': w, 'height': 760}); pj.evaluate("render('home')"); pj.wait_for_timeout(250)
+        wq[w] = pj.evaluate("(()=>{ const t=[...document.querySelectorAll('#v-home .v98-t')]; const r=t.map(x=>x.getBoundingClientRect()); return {over:document.documentElement.scrollWidth>innerWidth+1, sameH:new Set(r.map(x=>Math.round(x.height))).size===1, sameW:new Set(r.map(x=>Math.round(x.width))).size===1, minH:Math.min(...r.map(x=>x.height))}; })()")
+    pj.set_viewport_size({'width': 390, 'height': 844})
+    ck('Q8 四格在 320／390 寬度大小一致、不超出畫面、可點範圍至少 44px', all(not v['over'] and v['sameH'] and v['sameW'] and v['minH'] >= 44 for v in wq.values()), wq)
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

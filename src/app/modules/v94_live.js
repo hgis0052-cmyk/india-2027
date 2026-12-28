@@ -150,7 +150,7 @@ function v94Soon(kinds) { setTimeout(() => { v94Paint(); v94Refresh(kinds, false
   const fH = v80Home;
   v80Home = function (legacy) {
     const h = fH(legacy); if (h === legacy) return h;
-    const i = h.indexOf('<nav class="v92-quick"'), j = i < 0 ? -1 : h.indexOf('</nav>', i);
+    const i = h.indexOf('<nav class="v92-quick'), j0 = i < 0 ? -1 : h.indexOf('</nav>', i), q = h.indexOf('</section>', j0), j = j0 < 0 ? -1 : (h.indexOf('class="v98-q"') > -1 && q > -1 ? q + 4 : j0); /* 四格快捷整區之後 */
     v94Soon(["wx", "aq"]);
     const chip = '<button type="button" class="v94-home" data-v94="home" data-go="sub" data-sub="weather" aria-label="即時天氣與空氣品質，點一下看詳細"' + (v94HomeHtml() ? '' : ' hidden') + '>' + v94HomeHtml() + '</button>';
     return j < 0 ? chip + h : h.slice(0, j + 6) + chip + h.slice(j + 6);
