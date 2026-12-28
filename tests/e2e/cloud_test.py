@@ -339,6 +339,37 @@ try:
     pj.evaluate("setTab('map')"); pj.wait_for_timeout(300)
     sizes['map'] = pj.evaluate("Math.min(...[...document.querySelectorAll('.view.active a.tag')].map(b=>b.getBoundingClientRect().height).filter(h=>h>0))")
     ck('J5 小按鈕統一放大：篩選按鈕、待辦名稱至少 40px，地圖連結至少 36px', sizes['contacts'] >= 40 and sizes['phrase'] >= 40 and sizes['pcenter'] >= 40 and sizes['map'] >= 36, sizes)
+    # ===== V10.0 印度國內航班（Akasa Air 3/8、3/16） =====
+    pj.evaluate("setTab('home')"); pj.wait_for_timeout(200)
+    D14 = "(DATA.itinerary.find(d=>d.id==='d14').slots.map(s=>s[1]).join('｜'))"
+    ck('FL1 國內航班資料還沒放進資料庫時：App 照常開啟，3/8 維持原本的行程、航班 3 段', pj.evaluate("typeof FLIGHTS_DOM_V100==='undefined' && FLIGHTS_V72.length===3") and '自行安排' in pj.evaluate(D14))
+    old14 = pj.evaluate("'a:d14:'+slotHash(slotCore('從新德里前往果阿度假村（自行安排）'))")
+    mut(pj, "STATE.done['%s']=true" % old14); sync(pj)
+    sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code','FLIGHTS_DOM.105',$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', 'FLIGHTS_DOM.105.js'), encoding='utf-8').read()}), jun_id)
+    pj.reload(); loaded(pj); pj.wait_for_timeout(600); st_j = sync(pj)
+    fl = pj.evaluate("FLIGHTS_V72.map(f=>f.dep.code+'>'+f.arr.code)")
+    ck('FL2 放進資料庫後：航班 5 段，依日期排列（國內兩段在 3/7 之後、長榮返程之前）', fl == ['TPE>DEL', 'GAY>DEL', 'DEL>GOX', 'GOX>DEL', 'DEL>TPE'], fl)
+    it = pj.evaluate("""(()=>{ const g=id=>DATA.itinerary.find(d=>d.id===id).slots; const a=g('d14'), b=g('d22'); const j=t=>a.concat(b).some(s=>s[1].indexOf(t)>-1);
+      const iq=b.findIndex(s=>/^已購買｜Akasa/.test(s[1])), ib=b.findIndex(s=>/^19:55/.test(s[0]));
+      return {self:j('自行安排'), f14:a.some(s=>s[0]==='10:50–13:30'&&/^已購買｜Akasa Air/.test(s[1])), keep14:a.some(s=>/^新月/.test(s[1]))&&a.some(s=>s[1]==='夜間覺察紀錄'), f22:iq>-1&&iq<ib&&b[iq][0]==='11:45–14:25', t13:b.some(s=>/T1 領取行李.*T3/.test(s[1])), n:FLIGHTS_DOM_V100.length}; })()""")
+    pj.evaluate("setItinVersion('original')"); orig = pj.evaluate("DATA.itinerary.find(d=>d.id==='d14').slots.some(s=>s[0]==='10:50–13:30')"); pj.evaluate("setItinVersion('optimized')")
+    ck('FL3 3/8、3/16 行程：換成機場、航班與 T1→T3 轉機；新月練習、夜間紀錄、長榮班機都保留；原始版也一樣', not it['self'] and it['f14'] and it['keep14'] and it['f22'] and it['t13'] and orig, it)
+    new14 = pj.evaluate("(()=>{ const d=DATA.itinerary.find(x=>x.id==='d14'); const i=d.slots.findIndex(s=>/^已購買｜Akasa/.test(s[1])); return slotKey(d,i); })()")
+    ck('FL4 舊「自行安排」格子的勾選搬到新的航班格，沒有不見', pj.evaluate("STATE.done['%s']===true && !('%s' in STATE.done)" % (new14, old14)), (new14, old14))
+    tk = pj.evaluate("STATE.prepTasks.filter(t=>['T04','T05'].includes(t.id)).map(t=>[t.id,t.status,t.info.flightNo,t.info.code,/自行安排/.test(t.note)])")
+    rec = sql("select data from records where collection='st:prep_tasks' and record_key='T04'")
+    ck('FL5 行前任務 T04、T05 改為「已購買」並填入航班；訂位代號留空待你們填；有同步到雲端', len(tk) == 2 and all(x[1] == '已購買' and x[2] and x[3] == '' and not x[4] for x in tk) and len(rec) == 1 and '已購買' in json.dumps(rec[0]['data'], ensure_ascii=False), (tk, rec[:1]))
+    pz.reload(); loaded(pz); pz.wait_for_timeout(600); st_z = sync(pz); st_j = sync(pj)
+    ck('FL6 姿大的手機開啟後也自動更新，兩台裝置沒有產生需合併的衝突', pz.evaluate("STATE.prepTasks.find(t=>t.id==='T04').status") == '已購買' and '需合併' not in st_z['short'] and '需合併' not in st_j['short'], (st_z, st_j))
+    pj.evaluate("setTab('sub',{sub:'transport'})"); pj.wait_for_timeout(400)
+    tp = pj.evaluate("(()=>{ const v=document.querySelector('.view.active'); return {n:v.querySelectorAll('.eticket').length, t:v.innerText}; })()")
+    pj.evaluate("setTab('sub',{sub:'booking'})"); pj.wait_for_timeout(300); bk = pj.inner_text('.v81b-sum')
+    pj.evaluate("activeDay='d22'; setTab('itin')"); pj.wait_for_timeout(400)
+    tz = pj.evaluate("[...document.querySelectorAll('#v-itin .v81x-tz')].map(x=>x.closest('.time').textContent)")
+    au = pj.evaluate("v80Audit().filter(r=>/果阿|轉機/.test(r.label)).map(r=>[r.label,r.ok,r.level])")
+    ck('FL7 機票及火車 5 張航班卡、預訂顯示 5 段、3/16 時區小標在長榮與抵台那兩格、資料檢查沒有果阿的警告',
+       tp['n'] == 5 and '單一航廈' in tp['t'] and 'App 不追蹤這兩段' not in tp['t'] and '航班 5 段已購買' in bk and len(tz) == 2 and tz[0].startswith('19:55') and tz[1].startswith('04:20')
+       and all(x[1] for x in au) and len(au) == 3 and not pj._errs, (tp['n'], bk, tz, au, pj._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
