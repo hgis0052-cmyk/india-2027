@@ -115,6 +115,7 @@ function v93Page() {
     + '<p class="muted">驗證是在電腦上用兩套獨立的天文計算程式重算，再和網站資料逐項比對；網站本身不另外計算星盤。重算程式：tools/astro-verify.py、tools/astro-audit.py。</p></section>'
     + '<section class="card"><h3>計算引擎與方法</h3><ul class="bv-mini">'
     + "<li>主要：" + esc(V.engines.primary) + "</li><li>交叉驗證：" + esc(V.engines.second) + "；上升、天頂與 Placidus 宮位另用恆星時公式獨立計算</li>"
+    + (V.engines.chiron ? "<li>" + esc(V.engines.chiron) + "</li>" : "")
     + ["western", "vedic", "snapshot", "panchanga"].filter(k => M[k]).map(k => "<li>" + esc(M[k]) + "</li>").join("")
     + "<li>" + esc(V.rules.natal) + "</li><li>" + esc(V.rules.transit) + "</li><li>" + esc(V.rules.vedic) + "</li></ul></section>"
     + '<section class="card"><h3>原始資料與待確認</h3><ul class="bv-mini">' + v93Sens() + "</ul>"

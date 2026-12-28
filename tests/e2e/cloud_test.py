@@ -242,11 +242,11 @@ try:
     ck('V3 每日流日最下面有「今日星盤依據」（正式資料）', pj.evaluate("!!document.getElementById('v93Day') && /角距/.test(document.getElementById('v93Day').textContent)"))
     ck('B1 靈魂專書新章還沒放進資料庫時：App 照常開啟，章數維持原本的 11 章', pj.evaluate("v81BChapters('jun').length") == 11)
     sh_id = sql("select id from spaces where slug='shared'")[0]['id']; jun_id = sql("select id from auth.users where email='jun@example.com'")[0]['id']
-    for _k in ('SOUL_BOOK2.101', 'SOUL_BOOK3.102'):
+    for _k in ('SOUL_BOOK2.101', 'SOUL_BOOK3.102', 'SOUL_BOOK4.103', 'SOUL_BOOK5.104'):
         sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code',$4,$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', _k + '.js'), encoding='utf-8').read()}), jun_id, _k)
     pj.reload(); loaded(pj); pj.wait_for_timeout(800)
-    ck('B2 新章放進資料庫後重新開啟：均大、姿大各 27 章（新增兩批各 8 章）', pj.evaluate("[v81BChapters('jun').length, v81BChapters('zi').length]") == [27, 27])
-    ck('B3 新章每章都有星盤依據與生命實踐', pj.evaluate("v81BChapters('zi').slice(11).every(c=>c.basis.length>=2 && /晨間/.test(c.paras.join('')) && /晚間/.test(c.paras.join('')))"))
+    ck('B2 新章放進資料庫後重新開啟：均大 36、姿大 36、共同 18 章，共 90 章', pj.evaluate("[v81BChapters('jun').length, v81BChapters('zi').length, v81BChapters('syn').length]") == [36, 36, 18])
+    ck('B3 新章每章都有星盤依據與生命實踐', pj.evaluate("v81BChapters('zi').slice(11).concat(v81BChapters('syn').slice(6)).every(c=>c.basis.length>=2 && /晨間/.test(c.paras.join('')) && /晚間/.test(c.paras.join('')))"))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
     qb = pj.evaluate("[...document.querySelectorAll('#v-home .v92-q > span')].map(b=>b.textContent.trim())")
     ck('Q1 首頁有四個快速按鈕', qb == ['記一筆', '拍照', '今天行程', '緊急'], qb)

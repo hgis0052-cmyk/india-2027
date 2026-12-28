@@ -5,7 +5,7 @@ Drishti、Vimshottari 大運與分運）、每日入相出相、容許度開始�
 用法：python3 -I tools/astro-audit.py <匯出資料夾> <astro-verify 結果 JSON> <公開摘要 JSON> <私人明細 JSON>
 匯出資料夾要有 App 執行時的 ASTRO、ASTRO_LAYER、FLOW_DAYS、V62_ESSAYS、V73_DEEP、V73_SHARED_ADD、SOUL_BLUEPRINT（JSON）。
 公開摘要只放分類、筆數與方法說明，不放任何星盤數值或出生資料；私人明細請放在專案外或 private/。"""
-import json, math, re, sys, platform
+import json, math, os, re, sys, platform
 from datetime import datetime, timedelta
 import swisseph as swe
 import astropy, erfa
@@ -399,7 +399,7 @@ for w in ('jun', 'zi'):
 
 # ---------- 八、靈魂使用說明書新章（SOUL_BOOK2）正文裡的行星位置 ----------
 SB2 = {'jun': [], 'zi': []}
-for _n in ('SOUL_BOOK2', 'SOUL_BOOK3'):
+for _n in ('SOUL_BOOK2', 'SOUL_BOOK3', 'SOUL_BOOK4'):
     try:
         _b = J(_n); SB2['jun'] += _b['jun']; SB2['zi'] += _b['zi']
     except Exception: pass
@@ -424,12 +424,40 @@ if SB2['jun'] or SB2['zi']:
             for m in re.finditer(PL + r'(?:座)?\s*([\d.]+)°，第\s*(\d+)\s*宮', txt):
                 k, dg, h = m.groups(); x = NAT[w]['points'].get(k)
                 if x and abs(x['deg'] - float(dg)) < 0.006: ck(f"{w} {c['t'][:8]} {k}第{h}宮", x['house'] == int(h), x['house'])
+            chi = None
+            if c.get('topic') == 'chiron':   # 凱龍星章：用小行星星曆（seas_18.se1，路徑由 SE_EPHE_PATH 指定）重算凱龍星
+                swe.set_ephe_path(os.environ.get('SE_EPHE_PATH', '')); chi = swe.calc_ut(NAT[w]['jd_ut'], swe.CHIRON, swe.FLG_SWIEPH)[0][0]
+                m0 = re.search(r'凱龍星在' + SG + r'座\s*([\d.]+)°', txt)
+                if m0: ck(f"{w} 凱龍星在{m0.group(1)}{m0.group(2)}°", SIGNS[sign_i(chi)] == m0.group(1) and abs(chi % 30 - float(m0.group(2))) < 0.006, round(chi % 30, 3))
             for m in re.finditer(r'與' + PL + r'(?:成|形成)?(合相|六分|四分|三分|對分)（([\d.]+)°）', txt):
                 k2, aw, ob = m.groups(); pre = txt[max(0, m.start() - 60):m.start()]
-                hits = [a for a in NAT[w]['aspects'] if k2 in (a['a'], a['b']) and a['aspect'] == ASPN.get(aw, aw) and abs(a['orb'] - float(ob)) < 0.006]
-                ck(f"{w} {c['t'][:8]} 與{k2}{aw}{ob}°", bool(hits), ob)
+                if chi is not None:
+                    ok = abs(abs(adiff(chi, natal_lon(w, k2)) - ASP[ASPN.get(aw, aw)]) - float(ob)) < 0.006
+                else:
+                    ok = bool([a for a in NAT[w]['aspects'] if k2 in (a['a'], a['b']) and a['aspect'] == ASPN.get(aw, aw) and abs(a['orb'] - float(ob)) < 0.006])
+                ck(f"{w} {c['t'][:8]} 與{k2}{aw}{ob}°", ok, ob)
             for b in c['basis']:
                 ck(f"{w} {c['t'][:8]} 依據行存在", isinstance(b, str) and len(b) > 3)
+
+# ---------- 九、共同靈魂使用說明書（SOUL_BOOK5）：合盤角距與宮位疊合重算 ----------
+try: SB5 = J('SOUL_BOOK5')
+except Exception: SB5 = None
+if SB5:
+    CAT = '共同靈魂使用說明書（合盤、宮位疊合、組合盤）'
+    def _pl(w, k): return natal_lon(w, k)
+    def _house(w, lon):
+        cus = [h['cusp'] for h in NAT[w]['houses']]; return next(i + 1 for i in range(12) if (lon - cus[i]) % 360 < (cus[(i + 1) % 12] - cus[i]) % 360)
+    for c in SB5['syn']:
+        for b in c['basis']:
+            m = re.match(r'均大' + PL + r'(合|六分|四分|三分|對分)姿大' + PL + r'，角距 ([\d.]+)°', b)
+            if m:
+                a, t, z, o = m.groups(); x, y = _pl('jun', a), _pl('zi', z)
+                if x is not None and y is not None: ck(f"{c['id']} {b[:24]}", abs(abs(adiff(x, y) - ASP[t]) - float(o)) < 0.006, round(abs(adiff(x, y) - ASP[t]), 3))
+            m = re.match(r'(均大|姿大)' + PL + r'（.*?）落在(均大|姿大)第 (\d+) 宮', b)
+            if m:
+                who, k, other, h = m.groups(); w1 = 'jun' if who == '均大' else 'zi'; w2 = 'jun' if other == '均大' else 'zi'
+                x = _pl(w1, k)
+                if x is not None: ck(f"{c['id']} {b[:24]}", _house(w2, x) == int(h), _house(w2, x))
 
 # ---------- 輸出 ----------
 base = json.load(open(BASE))
