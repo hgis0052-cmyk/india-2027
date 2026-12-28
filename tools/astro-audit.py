@@ -398,9 +398,12 @@ for w in ('jun', 'zi'):
                     ck(f'{w} 第{i+1}章 {k}在{sg}（西洋或印度）', ok)
 
 # ---------- 八、靈魂使用說明書新章（SOUL_BOOK2）正文裡的行星位置 ----------
-try: SB2 = J('SOUL_BOOK2')
-except Exception: SB2 = None
-if SB2:
+SB2 = {'jun': [], 'zi': []}
+for _n in ('SOUL_BOOK2', 'SOUL_BOOK3'):
+    try:
+        _b = J(_n); SB2['jun'] += _b['jun']; SB2['zi'] += _b['zi']
+    except Exception: pass
+if SB2['jun'] or SB2['zi']:
     CAT = '靈魂使用說明書引用的本命數據'
     RP = re.compile(r'你的' + PL + r'(?:點)?在' + SG + r'座\s*([\d.]+)°')
     RV = re.compile(r'印度占星(?:中|裡)，' + PL + r'(?:同樣)?在' + SG + r'座')
@@ -418,6 +421,13 @@ if SB2:
             for m in RV.finditer(txt):
                 k, sg = m.groups(); v = NAT[w]['vedic']['planets'].get(k)
                 if v: ck(f"{w} {c['t'][:8]} 印度 {k}在{sg}", v['sign'] == sg, v['sign'])
+            for m in re.finditer(PL + r'(?:座)?\s*([\d.]+)°，第\s*(\d+)\s*宮', txt):
+                k, dg, h = m.groups(); x = NAT[w]['points'].get(k)
+                if x and abs(x['deg'] - float(dg)) < 0.006: ck(f"{w} {c['t'][:8]} {k}第{h}宮", x['house'] == int(h), x['house'])
+            for m in re.finditer(r'與' + PL + r'(?:成|形成)?(合相|六分|四分|三分|對分)（([\d.]+)°）', txt):
+                k2, aw, ob = m.groups(); pre = txt[max(0, m.start() - 60):m.start()]
+                hits = [a for a in NAT[w]['aspects'] if k2 in (a['a'], a['b']) and a['aspect'] == ASPN.get(aw, aw) and abs(a['orb'] - float(ob)) < 0.006]
+                ck(f"{w} {c['t'][:8]} 與{k2}{aw}{ob}°", bool(hits), ob)
             for b in c['basis']:
                 ck(f"{w} {c['t'][:8]} 依據行存在", isinstance(b, str) and len(b) > 3)
 

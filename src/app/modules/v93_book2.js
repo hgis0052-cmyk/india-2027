@@ -1,15 +1,19 @@
-/* ===== V9.3｜靈魂使用說明書：行星章（均大、姿大各 8 章） =====
-   內容是私人資料，存在資料庫（SOUL_BOOK2.101）；這裡是選用段落，資料庫沒有就不顯示、不影響開啟。
+/* ===== V9.3｜靈魂使用說明書：新增章節（均大、姿大） =====
+   內容是私人資料，存在資料庫的選用段落；資料庫沒有就不顯示、不影響開啟。
+   第一批 SOUL_BOOK2：行星與命主星（各 8 章）；第二批 SOUL_BOOK3：外行星、交點與關係主題（各 8 章）。
    每章的「星盤依據」由正式計算資料自動列出；正文是占星傳統的象徵詮釋與自我覺察，不是預測。 */
 /*@@PRIVATE?:SOUL_BOOK2.101@@*/
+/*@@PRIVATE?:SOUL_BOOK3.102@@*/
 (function () {
-  if (typeof SOUL_BOOK2 === "undefined" || !SOUL_BOOK2) return;
+  const books = [];
+  if (typeof SOUL_BOOK2 !== "undefined" && SOUL_BOOK2) books.push([SOUL_BOOK2, "行星與命主星（V9.3 新增）"]);
+  if (typeof SOUL_BOOK3 !== "undefined" && SOUL_BOOK3) books.push([SOUL_BOOK3, "外行星、交點與關係（V9.3 新增）"]);
+  if (!books.length) return;
   const base = v81BChapters;
   v81BChapters = function (w) {
     const out = base(w);
-    if ((w === "jun" || w === "zi") && Array.isArray(SOUL_BOOK2[w]))
-      SOUL_BOOK2[w].forEach(c => out.push({ id: c.id, part: "行星與命主星（V9.3 新增）", t: c.t, basis: c.basis,
-        paras: c.paras.concat(["生命實踐｜" + c.practice.join("　")]), ask: c.ask }));
+    if (w === "jun" || w === "zi") books.forEach(([B, part]) => (B[w] || []).forEach(c => out.push({ id: c.id, part, t: c.t, basis: c.basis,
+      paras: c.paras.concat(["生命實踐｜" + c.practice.join("　")]), ask: c.ask })));
     return out;
   };
 })();
