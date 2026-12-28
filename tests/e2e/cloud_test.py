@@ -407,7 +407,7 @@ try:
         ['30','3','full','field'].forEach(m=>{ v74Mode=m; let h=''; try{ h=v74DeityPage(id); }catch(e){ bad.push(id+':'+m+' '+e.message); return; } if(h.includes('找不到這位神祇')) bad.push(id+':'+m+' 找不到'); }); });
       v74Mode='full'; return {n:ids.length, bad}; })()""")
     ck('Y1 神祇深度頁：每一位 16 個段落齊全、四種模式都能打開', not dz['bad'], dz['bad'][:6])
-    ck('Y2 神祇深度頁數量', dz['n'] >= 52, dz['n'])
+    ck('Y2 神祇深度頁數量', dz['n'] >= 60, dz['n'])
     py.evaluate("v74Mode='full'; v74View=null; v74Open('deity:yamuna')"); py.wait_for_timeout(500)
     yt = py.inner_text('body'); nty = py.evaluate("[...document.querySelectorAll('[id^=dpf-] summary .u86-ty')].map(e=>e.textContent)")
     ck('Y3 從學習館打開新的神祇頁（亞穆納女神）：內容、熱點圖都出現，16 個段落都標了歷史／神話／信仰／現代詮釋', '亞穆納' in yt and py.query_selector('[data-hs^="yamuna|"]') is not None and len(nty) >= 16 and {'歷史', '神話', '信仰'} <= set(nty), (len(nty), sorted(set(nty))))

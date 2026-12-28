@@ -145,4 +145,4 @@ KDB_EDGES.push(["kn:yamuna","pla:taj"],["kn:yamuna","pla:mehtab"],["kn:yamuna","
 (function(){ const add=(id,arr)=>{ const a=ACADEMIES.find(x=>x.id===id); if(a) arr.forEach(r=>{ if(!a.items.includes(r)) a.items.push(r); }); };
   add("ac04",["dp:yamuna","dp:shiladevi","dp:shitala"]); add("ac05",["dp:govinddevji","dp:yamuna"]); add("ac02",["dp:nagas"]); add("ac06",["dp:nagas"]); add("ac09",["dp:govinddevji","dp:shiladevi"]); })();
 /* 學院「下一步」裡的數字跟著實際頁數走（原本寫死「目前 12 位」） */
-(function(){ const A=ACADEMIES.find(a=>a.id==="ac02"); if(A) Object.defineProperty(A,"next",{configurable:true,enumerable:true,get(){ return "其餘神祇深度頁（目前 "+Object.keys(DEITY_PAGES).length+" 位，長期目標 60 位）"; },set(v){}}); })();
+(function(){ const A=ACADEMIES.find(a=>a.id==="ac02"); if(A) Object.defineProperty(A,"next",{configurable:true,enumerable:true,get(){ const n=Object.keys(DEITY_PAGES).length; return n>=60?"神祇深度頁已完成 "+n+" 位；之後依旅途需要補充地方神祇":"其餘神祇深度頁（目前 "+n+" 位，長期目標 60 位）"; },set(v){}}); })();
