@@ -113,5 +113,9 @@
  "modules/v93_astroverify.js",
  "modules/v93_book2.js",
  "modules/v94_live.js",
+ "modules/v95_deity1.js",
+ "modules/v95_deity2.js",
+ "modules/v95_deity3.js",
+ "modules/v95_deity4.js",
  "init.js"
 ]

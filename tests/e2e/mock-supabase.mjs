@@ -94,6 +94,7 @@ async function insert(uid, table, body) {
     await as(uid, () => db.query(`insert into public.${table} (${keys.join(',')}) values (${keys.map((_, i) => '$' + (i + 1)).join(',')})`, keys.map(k => row[k] !== null && typeof row[k] === 'object' ? JSON.stringify(row[k]) : row[k])));
   }
 }
+let delayGet = { ms: 0, n: 0 };
 const server = http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c)); req.on('end', async () => {
     const bin = Buffer.concat(chunks);
@@ -109,6 +110,7 @@ const server = http.createServer((req, res) => {
       if (p === '/__test/anon') { anonEnabled = !!body.on; return send(res, 200, { ok: true }); }
       if (p === '/__test/calls') { const c = calls; if (body.reset) calls = {}; return send(res, 200, c); }
       if (p === '/__test/ids') return send(res, 200, ID);
+      if (p === '/__test/delay') { delayGet = { ms: body.ms || 0, n: body.n || 0 }; return send(res, 200, { ok: true }); }
       // ---- Auth ----
       if (p === '/auth/v1/token') {
         const g = u.searchParams.get('grant_type');
@@ -155,6 +157,7 @@ const server = http.createServer((req, res) => {
         return send(res, 200, r);
       }
       if (p.startsWith('/rest/v1/') && req.method === 'GET') {
+        if (delayGet.n > 0 && p === '/rest/v1/records') { delayGet.n--; await new Promise(r => setTimeout(r, delayGet.ms)); } // 測試：讓下載變慢，檢查下載途中的本機修改不會被蓋掉
         const rows = await select(uid, p.slice(9), u.searchParams);
         if (/vnd\.pgrst\.object/.test(req.headers.accept || '')) {
           if (rows.length !== 1) return send(res, 406, { code: 'PGRST116', details: 'The result contains ' + rows.length + ' rows', hint: null, message: 'JSON object requested, multiple (or no) rows returned' });

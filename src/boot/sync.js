@@ -98,7 +98,9 @@
     C.apply(target, nr); flat[rid] = nr;
   }
   async function pullInto(target) {
-    var flat = C.flatten(target, me).recs, changed = false, slugs = me === '*' ? ['jun', 'zi', 'shared'] : [me, 'shared'];
+    var got = [], changed = false, slugs = me === '*' ? ['jun', 'zi', 'shared'] : [me, 'shared'];
+    // 先把雲端的新變更全部下載完，再一次（不中斷地）套用。
+    // 若邊下載邊套用，下載等待期間使用者剛改的內容不在比對用的快照裡，可能被雲端的舊版本蓋掉。
     for (var i = 0; i < slugs.length; i++) {
       var slug = slugs[i], id = spaceId[slug]; if (!id) continue;
       var last = stageKv['seq:' + slug] != null ? stageKv['seq:' + slug] : (kv['seq:' + slug] || 0);
@@ -106,11 +108,14 @@
         var r = await sb.from('records').select(SEL).eq('space_id', id).gt('seq', last).like('collection', 'st:%').order('seq', { ascending: true }).limit(PAGE);
         if (r.error) throw r.error;
         var rows = r.data || [];
-        for (var j = 0; j < rows.length; j++) { if (handleRemote(target, flat, slug, rows[j])) changed = true; if (rows[j].seq > last) last = rows[j].seq; }
+        for (var j = 0; j < rows.length; j++) { got.push([slug, rows[j]]); if (rows[j].seq > last) last = rows[j].seq; }
         stageKv['seq:' + slug] = last;
         if (rows.length < PAGE) break;
       }
     }
+    if (!got.length) return false;
+    var flat = C.flatten(target, me).recs;
+    for (var k = 0; k < got.length; k++) { if (handleRemote(target, flat, got[k][0], got[k][1])) changed = true; }
     return changed;
   }
 

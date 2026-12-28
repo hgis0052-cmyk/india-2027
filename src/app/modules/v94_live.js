@@ -40,7 +40,7 @@ function v94Multi(base) {
   const ll = i => V80_CITY_LL[V94_CITIES[i]];
   const all = base + "&latitude=" + V94_CITIES.map((c, i) => ll(i)[0]).join(",") + "&longitude=" + V94_CITIES.map((c, i) => ll(i)[1]).join(",") + "&timezone=Asia%2FKolkata";
   return v94Get(all).then(j => { const a = Array.isArray(j) ? j : [j]; if (a.length !== V94_CITIES.length) throw new Error("城市數不符"); return a; })
-    .catch(e => { if (navigator.onLine === false || (e && e.name === "AbortError")) throw e;
+    .catch(e => { if (navigator.onLine === false || (e && (e.name === "AbortError" || e.name === "TypeError"))) throw e; /* 連不上就不再逐城重試 */
       return Promise.all(V94_CITIES.map((c, i) => v94Get(base + "&latitude=" + ll(i)[0] + "&longitude=" + ll(i)[1] + "&timezone=Asia%2FKolkata"))); });
 }
 function v94FetchWx() {

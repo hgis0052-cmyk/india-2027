@@ -147,6 +147,20 @@ try:
     ctxJ.set_offline(False); ctxZ.set_offline(False); sync(pj); sync(pz); sync(pj)
     hj, hz = pj.evaluate("STATE.hotelStatus.h1"), pz.evaluate("STATE.hotelStatus.h1")
     ck('M1 兩人改同一間住宿的不同欄位：自動合併，不用選', hj.get('paid') is True and hj.get('booking') == '待補' and hz == hj and sql("select count(*)::int n from conflicts where resolved_at is null")[0]['n'] == 0, (hj, hz))
+    # 下載途中在這台裝置修改：不能被雲端的舊版本蓋掉
+    mut(pz, "STATE.notes.d09='姿大先寫的'"); sync(pz); sync(pj)
+    mut(pz, "STATE.notes.d09='姿大又改了'"); sync(pz)
+    api('/__test/delay', {'ms': 1500, 'n': 2})
+    pj.evaluate("(() => { window.__run = JZSync.run(); return 0; })()"); pj.wait_for_timeout(500)
+    mut(pj, "STATE.notes.d09='均大在下載途中改的'")
+    pj.evaluate("window.__run.then(()=>0)"); pj.wait_for_timeout(300); api('/__test/delay', {'ms': 0, 'n': 0}); sync(pj)
+    keep = pj.evaluate("STATE.notes.d09")
+    cf9 = sql("select count(*)::int n from conflicts where resolved_at is null and local_data->>'v'='均大在下載途中改的'")[0]['n']
+    cloud9 = sql("select data->>'v' v from records where collection='st:notes' and record_key='d09'")[0]['v']
+    ck('M1b 下載途中剛改的內容不會被雲端蓋掉：這台裝置保留，並登記成需要合併', keep == '均大在下載途中改的' and (cf9 == 1 or cloud9 == '均大在下載途中改的'), (keep, cf9, cloud9))
+    if cf9:
+        pj.click('#jzSyncBtn'); pj.wait_for_selector('#jzSyncPanel .jz-cf'); pj.click('#jzSyncPanel [data-jz=both]')
+        pj.wait_for_function("!document.querySelector('#jzSyncPanel .jz-cf')"); pj.click('#jzSyncPanel [data-jz=close]'); sync(pz)
     # 離線新增 50 筆
     ctxZ.set_offline(True)
     pz.evaluate("for(let i=0;i<50;i++){ STATE.expenses.push({id:'off-'+i,name:'離線第'+i+'筆',twd:i+1,paid:true}); saveState(''); }")
@@ -383,6 +397,22 @@ try:
     cf.set_offline(True); pf.evaluate("setTab('sub',{sub:'expenses'})"); pf.wait_for_selector('[data-v94="fx"]'); pf.wait_for_timeout(300)
     ck('T13 沒有網路時匯率區明白說「目前沒有網路」，也沒有套用按鈕', '沒有網路' in pf.inner_text('[data-v94="fx"]') and not pf.query_selector('[data-v94act="fx-apply"]'), pf.inner_text('[data-v94="fx"]')[:150])
     cf.close()
+
+    # ===== 七、神祇深度頁（每一位都能打開，四種模式都正常，段落有性質標示） =====
+    cy, py = newpage(); login(py, 'jun@example.com', 'jun-pass'); loaded(py)
+    dz = py.evaluate("""(()=>{ const ids=Object.keys(DEITY_PAGES), bad=[]; const F=DEITY_FACETS.map(f=>f[0]);
+      ids.forEach(id=>{ const D=DEITY_PAGES[id]; const miss=F.filter(k=>!D[k]||!String(D[k]).trim()); if(miss.length) bad.push(id+':缺 '+miss.join(','));
+        if(!D.core||!(D.points||[]).length||!(D.refs||[]).length) bad.push(id+':核心/重點/參考不足');
+        if(D.hs&&!(HOTSPOTS[D.hs]&&HOTSPOTS[D.hs].items.length===HOTSPOTS[D.hs].short.length)) bad.push(id+':熱點圖');
+        ['30','3','full','field'].forEach(m=>{ v74Mode=m; let h=''; try{ h=v74DeityPage(id); }catch(e){ bad.push(id+':'+m+' '+e.message); return; } if(h.includes('找不到這位神祇')) bad.push(id+':'+m+' 找不到'); }); });
+      v74Mode='full'; return {n:ids.length, bad}; })()""")
+    ck('Y1 神祇深度頁：每一位 16 個段落齊全、四種模式都能打開', not dz['bad'], dz['bad'][:6])
+    ck('Y2 神祇深度頁數量', dz['n'] >= 52, dz['n'])
+    py.evaluate("v74Mode='full'; v74View=null; v74Open('deity:yamuna')"); py.wait_for_timeout(500)
+    yt = py.inner_text('body'); nty = py.evaluate("[...document.querySelectorAll('[id^=dpf-] summary .u86-ty')].map(e=>e.textContent)")
+    ck('Y3 從學習館打開新的神祇頁（亞穆納女神）：內容、熱點圖都出現，16 個段落都標了歷史／神話／信仰／現代詮釋', '亞穆納' in yt and py.query_selector('[data-hs^="yamuna|"]') is not None and len(nty) >= 16 and {'歷史', '神話', '信仰'} <= set(nty), (len(nty), sorted(set(nty))))
+    ck('Y4 過程中沒有程式錯誤', not py._errs, py._errs[:3])
+    cy.close()
     br.close()
 finally:
     mock.terminate(); srv.shutdown()
