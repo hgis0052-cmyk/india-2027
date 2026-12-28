@@ -9,7 +9,7 @@ document.head.insertAdjacentHTML("beforeend",'<style id="u83Home">'
  +'.u83-top{display:flex;align-items:flex-start;gap:10px;padding:10px 12px 6px 14px}.u83-top .bt{flex:1;min-width:0}'
  +'.u83-b1{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;font-size:clamp(21px,6.2vw,28px);line-height:1.15;color:#165B45;margin:0;letter-spacing:.02em}'
  +'.u83-b2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;font-size:clamp(14px,4vw,18px);line-height:1.3;color:#9A3C06;margin:2px 0 0}'
- +'.u83-b3{font-size:12px;line-height:1.5;color:#5E5347;margin:2px 0 0;letter-spacing:.04em}'
+ +'.u83-b3{font-size:12px;line-height:1.5;color:#5E5347;margin:2px 0 0;letter-spacing:.04em}.u83-ph{display:inline-block}'
  +'.u83-en{font-family:Georgia,"Times New Roman",serif;font-size:10px;letter-spacing:.12em;white-space:nowrap;color:#165B45;margin:0 0 2px}.u83-b4{font-size:12px;line-height:1.5;color:#5E5347;margin:-4px 14px 8px}body.dark .u83-en{color:#9FD8BC}body.dark .u83-b4{color:#E2D8C6}'
  +'.u83-mode{flex:none;width:auto;max-width:50%;min-height:44px;padding:4px 6px;border-radius:22px;background:#FFF8EF;border:1px solid #EAD3AE;color:#6B5F52}'
  +'.u83-cover .v80-slide svg{aspect-ratio:600/220}.u83-cover .v85-ps img{aspect-ratio:600/220}'
@@ -56,7 +56,7 @@ function u83Stat(ph,date){ const o=v80DayOf(date), d=o.d, fd=o.fd;
   return box(o.i+1,"/ 22 天",md+"　"+esc(d?d.city:(fd&&fd.city)||""),d&&d.theme?esc(String(d.theme).split("｜")[0]):""); }
 function u83Cover(ph,date){ let car=""; try{ const h=v80Hero(); const i=h.indexOf('<div class="v80-car"'); const j=h.lastIndexOf('</section>'); if(i>-1&&j>i) car=h.slice(i,j); }catch(e){}
   car=car.split('<svg viewBox="0 0 600 260"').join('<svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMid slice"');
-  return '<section class="v80-hero u83-cover'+(ph==="goa"?' goa':'')+'" aria-label="封面"><div class="u83-top"><div class="bt"><p class="u83-en">THE GREAT INDIAN ADVENTURE</p><p class="u83-b1">均大♾️姿大</p><p class="u83-b2">INDIA 2027 瘋狂探險之旅</p><p class="u83-b3">文明・宇宙・信仰・愛與覺醒</p></div>'+u83ModeSel()+'</div><p class="u83-b4">2/23–3/16・22天21晚・3/17 清晨抵達台灣</p>'
+  return '<section class="v80-hero u83-cover'+(ph==="goa"?' goa':'')+'" aria-label="封面"><div class="u83-top"><div class="bt"><p class="u83-en">THE GREAT INDIAN ADVENTURE</p><p class="u83-b1">均大♾️姿大</p><p class="u83-b2">INDIA 2027 瘋狂探險之旅</p><p class="u83-b3"><span class="u83-ph">在世界的盡頭，</span><span class="u83-ph">探索生命的無限可能</span></p></div>'+u83ModeSel()+'</div><p class="u83-b4">2/23–3/16・22天21晚・3/17 清晨抵達台灣</p>'
    +car+'<div class="u83-stat" data-u83tick="stat" aria-live="off">'+u83Stat(ph,date)+'</div>'+((ph==="during"||ph==="goa")?u83DateSel(date):'')+'</section>'; }
 
 /* ---- 資料安全：一行狀態列 ---- */
