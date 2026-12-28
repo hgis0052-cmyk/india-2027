@@ -10,6 +10,15 @@
   var RE_OPT = /\/\*@@PRIVATE\?:([\w.]+)@@\*\//g;
   var sb = null, ctx = {}, box = null, publicText = null, layout = null;
 
+  // ---------- 離線：網站本身由 sw.js 存在手機；私人內容每次成功載入後存在這台手機的 IndexedDB ----------
+  // 沒有網路時，用這份存檔開啟；修改照常存在手機，恢復網路後由同步程式上傳。登出時刪除。
+  var OFF_DB = 'jz-boot', OFF_KEY = 'last';
+  function offDb() { return new Promise(function (ok, no) { var r = indexedDB.open(OFF_DB, 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  function offPut(v) { return offDb().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, OFF_KEY); t.oncomplete = function () { ok(true); }; t.onerror = function () { no(t.error); }; }); }).catch(function () { return false; }); }
+  function offGet() { return offDb().then(function (d) { return new Promise(function (ok) { var r = d.transaction('kv').objectStore('kv').get(OFF_KEY); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
+  function offClear() { return offDb().then(function (d) { return new Promise(function (ok) { var t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(OFF_KEY); t.oncomplete = function () { ok(); }; t.onerror = function () { ok(); }; }); }).catch(function () {}); }
+  function isNetErr(e) { return navigator.onLine === false || /fetch|network|load failed|offline|timeout|connection/i.test(String((e && (e.message || e.details)) || e || '')); }
+
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function deviceId() {
     try { var d = localStorage.getItem('jz-device'); if (!d) { d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('jz-device', d); } return d; } catch (e) { return 'd-unknown'; }
@@ -49,7 +58,7 @@
     card(head('私人雲端版') + '<h2>' + esc(title) + '</h2><p>' + esc(body) + '</p>' + (actions || []).map(function (a, i) { return '<button type="button" class="jz-btn' + (i ? ' sec' : '') + '" data-act="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join(''));
     box.querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { act(b.getAttribute('data-act')); }); });
   }
-  function act(a) { if (a === 'retry') afterLogin(); else if (a === 'logout') logout(); else if (a === 'login') showLogin(); else if (a === 'guest') guestStart(); }
+  function act(a) { if (a === 'retry') { if (navigator.onLine === false) offlineStart(); else afterLogin(); } else if (a === 'logout') logout(); else if (a === 'login') showLogin(); else if (a === 'guest') guestStart(); }
   var PERSON_KEY = 'jz-guest-person', publicOn = false;
   var PNAME = { jun: '均大', zi: '姿大', '*': '訪客' }, PICK_KEY = 'jz-pick-person';
 
@@ -92,7 +101,7 @@
   function logout() {
     loading('登出中…');
     var done = function () { location.reload(); };
-    sb.auth.signOut().then(done, done);
+    offClear().then(function () { return sb.auth.signOut(); }).then(done, done);
   }
 
   function afterLogin() {
@@ -104,6 +113,7 @@
         sb.from('spaces').select('id,slug,kind,name')
       ]).then(function (a) {
         var p = a[0], sp = a[1];
+        if ((p.error || sp.error) && isNetErr(p.error || sp.error)) { offlineStart(); return; }
         if (p.error || sp.error) { message('讀取失敗', '暫時讀不到資料，請稍後再試。（' + ((p.error || sp.error).message || '') + '）', [['retry', '再試一次'], ['logout', '登出']]); return; }
         var shared = (sp.data || []).filter(function (x) { return x.slug === 'shared'; })[0];
         var prof = p.data, guest = false;
@@ -123,7 +133,7 @@
           logout: function () { if (!box) mount(); logout(); } };
         return loadApp();
       });
-    }).catch(function (e) { message('讀取失敗', '暫時讀不到資料：' + ((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
+    }).catch(function (e) { if (isNetErr(e)) { offlineStart(); return; } message('讀取失敗', '暫時讀不到資料：' + ((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
   }
   function pickPerson() {
     card(head('私人雲端版') + '<h2>這支手機是誰在用？</h2><p>不用登入。選一次，這支手機會記住；之後可以在最上面那條按「換人」再改。</p>'
@@ -136,7 +146,25 @@
   }
   function checkPublic() {
     return sb.from('app_settings').select('value').eq('key', 'public_mode').maybeSingle()
-      .then(function (r) { publicOn = !r.error && !!r.data && r.data.value === true; return publicOn; }, function () { return false; });
+      .then(function (r) { if (r.error && isNetErr(r.error)) throw r.error; publicOn = !r.error && !!r.data && r.data.value === true; return publicOn; });
+  }
+  function registerSW() {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    var had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('/sw.js').then(function (reg) {
+      var tell = function (w) { if (!had || !w) return; updateNote(w); };
+      if (reg.waiting) tell(reg.waiting);
+      reg.addEventListener('updatefound', function () { var w = reg.installing; if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') tell(w); }); });
+    }).catch(function () {});
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (window.JZ_UPDATING) location.reload(); });
+  }
+  function updateNote(w) {
+    if (document.getElementById('jzUpdNote')) return;
+    var b = document.createElement('button'); b.id = 'jzUpdNote'; b.type = 'button';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:9999;background:#165B45;color:#FFF8EF;border:0;border-radius:999px;padding:10px 18px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+    b.textContent = '有新版本，點這裡更新';
+    b.addEventListener('click', function () { window.JZ_UPDATING = true; b.textContent = '更新中…'; w.postMessage('skipWaiting'); });
+    document.body.appendChild(b);
   }
   function guestStart() {
     loading('正在開啟…');
@@ -185,10 +213,39 @@
         if (ctx.profile.is_admin) { importScreen(); return; }
         message('私人內容還沒匯入', '私人內容要由管理員先匯入一次。請均大登入完成匯入後，再按「再試一次」。', [['retry', '再試一次'], ['logout', '登出']]); return;
       }
-      RE.lastIndex = 0;
-      run(publicText.replace(RE_OPT, function (_, id) { return typeof c.code[id] === 'string' ? c.code[id] : ''; })
-        .replace(RE, function (_, cid, tid) { return cid ? c.code[cid] : c.token[tid]; }));
-    }).catch(function (e) { message('載入失敗', String((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
+      var J = window.JZ_CLOUD;
+      offPut({ at: Date.now(), user: { id: ctx.user.id, is_anonymous: !!ctx.user.is_anonymous }, profile: ctx.profile, spaces: ctx.spaces, shared: ctx.shared,
+        cacheId: J.cacheId, guest: J.guest, code: c.code, token: c.token });
+      assembleRun(c);
+    }).catch(function (e) { if (isNetErr(e)) { offlineStart(); return; } message('載入失敗', String((e && e.message) || e), [['retry', '再試一次'], ['logout', '登出']]); });
+  }
+  function assembleRun(c) {
+    RE.lastIndex = 0;
+    run(publicText.replace(RE_OPT, function (_, id) { return typeof c.code[id] === 'string' ? c.code[id] : ''; })
+      .replace(RE, function (_, cid, tid) { return cid ? c.code[cid] : c.token[tid]; }));
+  }
+  function offlineStart() {
+    loading('沒有網路，正在用這支手機上次存的資料開啟…');
+    return Promise.all([offGet(), getPublic().then(function () { return true; }, function () { return false; })]).then(function (a) {
+      var o = a[0];
+      if (!o || !a[1] || !o.code) { message('目前沒有網路', '這支手機還沒有存過離線資料。請在有網路的地方打開一次網站，之後沒有網路也能打開。', [['retry', '再試一次']]); return; }
+      ctx = { user: o.user, profile: o.profile, spaces: o.spaces, shared: o.shared };
+      window.JZ_CLOUD = { sb: sb, user: o.user, profile: o.profile, spaces: o.spaces, shared: o.shared, env: CFG.env || '', device: deviceId(),
+        cacheId: o.cacheId, guest: !!o.guest, offline: true, offlineAt: o.at,
+        switchPerson: function () { try { sessionStorage.setItem(PICK_KEY, '1'); } catch (e) {} location.reload(); },
+        logout: function () { if (!box) mount(); logout(); } };
+      assembleRun(o);
+      offlineNote(o.at);
+    });
+  }
+  function offlineNote(at) {
+    var d = new Date(at), t = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var n = document.createElement('div'); n.id = 'jzOffNote'; n.setAttribute('role', 'status');
+    n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;background:#262626;color:#FFF8EF;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+    n.textContent = '離線模式：使用這支手機在 ' + t + ' 存下的內容。修改會先存在手機，恢復網路後自動上傳。';
+    n.addEventListener('click', function () { n.remove(); }); document.body.appendChild(n);
+    setTimeout(function () { if (n.parentNode) n.remove(); }, 9000);
+    window.addEventListener('online', function () { if (n.parentNode) n.remove(); }, { once: true });
   }
   function run(js) {
     var go = function () {
@@ -281,10 +338,12 @@
     mount();
     if (!CFG.url || !CFG.key || !window.supabase || !window.supabase.createClient) { message('還沒有設定資料庫', '這個網址還沒有接上資料庫，暫時無法登入。', []); return; }
     sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'jz-auth', detectSessionInUrl: false } });
+    registerSW();
+    if (navigator.onLine === false) { offlineStart(); return; }
     loading('正在確認登入狀態…');
     checkPublic().then(function () { return sb.auth.getSession(); }).then(function (r) {
       if (r && r.data && r.data.session) afterLogin(); else if (publicOn) guestStart(); else showLogin();
-    }, function () { showLogin(); });
+    }, function (e) { if (isNetErr(e)) offlineStart(); else showLogin(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

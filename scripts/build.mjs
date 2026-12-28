@@ -22,7 +22,7 @@ if (full) {
   const tpl = fs.readFileSync(path.join(ROOT, 'src/template.html'), 'utf8');
   const TAG = '<script>@@APP@@</script>';
   if (tpl.split(TAG).length !== 2) throw new Error('template.html 需要剛好一個 ' + TAG);
-  const index = tpl.replace('<head>', '<head>\n<meta name="robots" content="noindex, nofollow">')
+  const index = tpl.replace('<head>', '<head>\n<meta name="robots" content="noindex, nofollow">\n<link rel="manifest" href="/manifest.webmanifest">\n<meta name="theme-color" content="#165B45">\n<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">\n<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">\n<meta name="apple-mobile-web-app-title" content="INDIA 2027">')
     .replace(TAG, '<script src="/config.js"></script>\n<script src="/vendor/supabase.js"></script>\n<script src="/sync-core.js"></script>\n<script src="/sync.js"></script>\n<script src="/boot.js"></script>');
   fs.writeFileSync(path.join(out, 'index.html'), index);
   const order = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/app/order.json'), 'utf8'));
@@ -35,6 +35,13 @@ if (full) {
   if (cfg.key && !/^sb_publishable_|^eyJ/.test(cfg.key)) throw new Error('SUPABASE_PUBLISHABLE_KEY 看起來不是可公開金鑰，停止建置');
   if (/sb_secret_|service_role/.test(cfg.key)) throw new Error('不可以把秘密金鑰放進網頁');
   fs.writeFileSync(path.join(out, 'config.js'), 'window.JZ_CONFIG=' + JSON.stringify(cfg) + ';\n');
+  // 離線：服務工作程式（sw.js）。版本號＝網站本身所有檔案的雜湊，內容一變就換版本
+  const CORE = ['/index.html', '/config.js', '/vendor/supabase.js', '/sync-core.js', '/sync.js', '/boot.js', '/app-public.txt', '/private-layout.json',
+    '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png'];
+  const ver = sha(Buffer.concat(CORE.map(f => fs.readFileSync(path.join(out, f))))).slice(0, 12);
+  const photos = fs.existsSync(path.join(out, 'photos')) ? fs.readdirSync(path.join(out, 'photos')).filter(f => /\.(webp|jpe?g|png)$/i.test(f)).map(f => '/photos/' + f) : [];
+  fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(path.join(ROOT, 'src/boot/sw.js'), 'utf8')
+    .replace("'__VERSION__'", JSON.stringify(ver)).replace('__CORE__', JSON.stringify(CORE)).replace('__PHOTOS__', JSON.stringify(photos)));
   const found = scanDir(out, { allowPlaceholders: true });
   if (found.length) { console.error('公開版含私人資料，停止建置：'); found.forEach(f => console.error(' -', f)); process.exit(1); }
   console.log('公開版：dist/（' + fs.readdirSync(out).length + ' 個項目，資料庫：' + (cfg.url ? cfg.env : '未設定') + '），私人資料檢查通過' + (hasKey ? '' : '（沒有密鑰，略過私人字串比對）'));
