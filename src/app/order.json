@@ -112,5 +112,6 @@
  "modules/v93_verify_data.js",
  "modules/v93_astroverify.js",
  "modules/v93_book2.js",
+ "modules/v94_live.js",
  "init.js"
 ]

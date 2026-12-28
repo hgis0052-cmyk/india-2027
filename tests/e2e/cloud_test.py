@@ -3,7 +3,7 @@
 外面由 tests/e2e/mock-supabase.mjs 模擬 Supabase 的登入與 REST 介面，瀏覽器用真正的 supabase-js 連線。
 這是電腦上的 Chromium 模擬，不是 iPhone 實機。
 用法：python3 tests/e2e/cloud_test.py <V9.0-b1 離線版 HTML> <private 目錄>"""
-import json, sys, os, re, time, subprocess, threading, http.server, socketserver, functools, tempfile, glob, urllib.request, hashlib
+import json, sys, os, re, time, subprocess, threading, http.server, socketserver, functools, tempfile, glob, urllib.request, urllib.parse, hashlib
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -338,6 +338,51 @@ try:
     except Exception: has_home = False
     ck('H9 從沒開過的手機在沒網路時：不會假裝能用（瀏覽器顯示無法連線）', not has_home)
     cn.close()
+
+    # ===== 六、即時天氣、空氣品質與參考匯率（外部服務用測試回應代替，不連真正的網站） =====
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mock_live as ML
+    def livectx(fail=False):
+        c = br.new_context(viewport={'width': 390, 'height': 844}, service_workers='block'); ML.install(c, fail)
+        p = c.new_page(); p._errs = []; p.on('pageerror', lambda e: p._errs.append(str(e))); p.set_default_timeout(30000)
+        login(p, 'jun@example.com', 'jun-pass'); loaded(p); return c, p
+    ML.SEEN.clear(); cl, pl = livectx()
+    pl.wait_for_function("(document.querySelector('.v94-home')||{}).innerText && document.querySelector('.v94-home').innerText.includes('AQI')")
+    hc = pl.inner_text('.v94-home')
+    ck('T1 首頁顯示德里現在的天氣、AQI 與查詢時間', '德里' in hc and '20°' in hc and 'AQI 165' in hc and '查詢於' in hc, hc)
+    pl.click('.v94-home'); pl.wait_for_selector('[data-v94="now"] .v94-city')
+    nw = pl.inner_text('[data-v94="now"]')
+    ck('T2 天氣頁：標示來源、資料時間、模型估算不是測站', all(k in nw for k in ('Open-Meteo', '印度 13:45', '不是地面測站', 'AQI 165', '查詢於')), nw[:300])
+    d1, d2 = pl.text_content('[data-v94day="2027-02-23"]'), pl.text_content('[data-v94day="2027-03-10"]')
+    ck('T3 預報範圍內的日子顯示預報；範圍外明白寫「還沒有預報」，不顯示任何數字', '12–28°C' in d1 and 'AQI 最高' in d1 and '還不在預報範圍' in d2 and '°C' not in d2, (d1[:120], d2[:120]))
+    hosts = {urllib.parse.urlparse(u).netloc for u in ML.SEEN}
+    keys = set(); [keys.update(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).keys()) for u in ML.SEEN]
+    ck('T4 只連三個公開服務，只送城市座標與查詢項目（沒有姓名、信箱或其他個人資料）', hosts <= {'api.open-meteo.com', 'air-quality-api.open-meteo.com', 'open.er-api.com'} and keys <= {'latitude', 'longitude', 'timezone', 'current', 'daily', 'hourly', 'forecast_days'} and not any(('@' in u or 'jun' in u or 'zi' in u.split('?')[-1]) for u in ML.SEEN), (hosts, keys))
+    n0 = len(ML.SEEN); pl.evaluate("setTab('home')"); pl.wait_for_timeout(600)
+    ck('T5 一小時內再打開首頁不會重複查詢', len(ML.SEEN) == n0, len(ML.SEEN) - n0)
+    exp0 = pl.evaluate("JSON.stringify(STATE.expenses)")
+    pl.evaluate("setTab('sub',{sub:'expenses'})"); pl.wait_for_selector('[data-v94="fx"] .v94-fx')
+    fx = pl.inner_text('[data-v94="fx"]')
+    ck('T6 匯率：顯示最新市場參考價、資料更新時間與來源', 'NT$0.3552' in fx and 'NT$33.03' in fx and '資料更新' in fx and 'Exchange Rate API' in fx, fx[:200])
+    pl.click('[data-v94act="fx-apply"]'); pl.wait_for_timeout(400)
+    st = pl.evaluate("({r:STATE.rates, d:STATE.ratesDate, l:(STATE.rateLog||[]).slice(-1)[0], inp:document.getElementById('rateINR').value})")
+    ck('T7 一鍵套用：參考匯率與日期更新，並留下來源紀錄', st['r']['INR'] == 0.3552 and st['r']['USD'] == 33.03 and st['d'] and 'ExchangeRate-API' in (st['l'] or {}).get('src', '') and st['inp'] == '0.3552', st)
+    ck('T8 套用新匯率後，已經記下的花費一筆都沒變', pl.evaluate("JSON.stringify(STATE.expenses)") == exp0)
+    sync(pl)
+    ck('T9 查到的天氣只存在這台手機，沒有寫進雲端', pl.evaluate("!!localStorage.getItem('jz-live-v1') && !JSON.stringify(STATE).includes('Open-Meteo')") and len(sql("select 1 from records where data::text like '%Open-Meteo%'")) == 0)
+    ML.install(cl, fail=True); pl.evaluate("setTab('sub',{sub:'weather'})"); pl.wait_for_selector('[data-v94="now"] .v94-city')
+    pl.click('[data-v94act="wx"]'); pl.wait_for_function("document.querySelector('[data-v94=now]').innerText.includes('查到的資料')")
+    nw2 = pl.inner_text('[data-v94="now"]')
+    ck('T10 查詢失敗時：保留上次的資料並註明是幾點查的', '20°C' in nw2 and '查詢於' in nw2 and ('失敗' in nw2 or '網路' in nw2), nw2[:200])
+    ck('T11 過程中沒有程式錯誤', not pl._errs, pl._errs[:3]); cl.close()
+    cf, pf = livectx(fail=True); pf.evaluate("setTab('sub',{sub:'weather'})")
+    pf.wait_for_function("document.querySelector('[data-v94=now]') && /失敗|網路|逾時/.test(document.querySelector('[data-v94=now]').innerText)")
+    nw3 = pf.inner_text('[data-v94="now"]')
+    pf.evaluate("setTab('home')"); pf.wait_for_selector('.v94-home', state='attached'); pf.wait_for_timeout(300)
+    chip_hidden = pf.evaluate("document.querySelector('.v94-home').hidden && !/°|AQI/.test(document.querySelector('.v94-home').textContent)")
+    ck('T12 從沒查到過又連不上時：明說查不到，不顯示任何溫度或 AQI（首頁也不顯示）', '°C' not in nw3 and not re.search(r'AQI \d', nw3) and '目前沒有天氣可顯示' in nw3 and chip_hidden, nw3[:200])
+    cf.set_offline(True); pf.evaluate("setTab('sub',{sub:'expenses'})"); pf.wait_for_selector('[data-v94="fx"]'); pf.wait_for_timeout(300)
+    ck('T13 沒有網路時匯率區明白說「目前沒有網路」，也沒有套用按鈕', '沒有網路' in pf.inner_text('[data-v94="fx"]') and not pf.query_selector('[data-v94act="fx-apply"]'), pf.inner_text('[data-v94="fx"]')[:150])
+    cf.close()
     br.close()
 finally:
     mock.terminate(); srv.shutdown()
