@@ -121,5 +121,6 @@
  "modules/v96_worldtl.js",
  "modules/v96_library.js",
  "modules/v96_plants.js",
+ "modules/v97_itincheck.js",
  "init.js"
 ]
