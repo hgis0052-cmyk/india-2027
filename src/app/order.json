@@ -118,5 +118,8 @@
  "modules/v95_deity3.js",
  "modules/v95_deity4.js",
  "modules/v95_deity5.js",
+ "modules/v96_worldtl.js",
+ "modules/v96_library.js",
+ "modules/v96_plants.js",
  "init.js"
 ]
