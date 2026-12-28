@@ -128,7 +128,7 @@
         if (!prof || !shared) { message('這個帳號還沒有加入旅行', '這個帳號登入成功，但還沒有被加入你們的旅行空間。請管理員在資料庫完成設定。', [['logout', '登出']]); return; }
         ctx = { user: s.user, profile: prof, spaces: sp.data, shared: shared };
         window.JZ_CLOUD = { sb: sb, user: s.user, profile: prof, spaces: sp.data, shared: shared, env: CFG.env || '', device: deviceId(),
-          cacheId: guest ? s.user.id + '-' + (prof.person === '*' ? 'all' : prof.person) : s.user.id, guest: guest,
+          cacheId: guest ? s.user.id + '-' + (prof.person === '*' ? 'all' : prof.person) : s.user.id, guest: guest, pub: publicOn,
           switchPerson: function () { try { sessionStorage.setItem(PICK_KEY, '1'); } catch (e) {} location.reload(); },
           logout: function () { if (!box) mount(); logout(); } };
         return loadApp();

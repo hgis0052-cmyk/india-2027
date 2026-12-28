@@ -309,6 +309,36 @@ try:
         wq[w] = pj.evaluate("(()=>{ const t=[...document.querySelectorAll('#v-home .v98-t')]; const r=t.map(x=>x.getBoundingClientRect()); return {over:document.documentElement.scrollWidth>innerWidth+1, sameH:new Set(r.map(x=>Math.round(x.height))).size===1, sameW:new Set(r.map(x=>Math.round(x.width))).size===1, minH:Math.min(...r.map(x=>x.height))}; })()")
     pj.set_viewport_size({'width': 390, 'height': 844})
     ck('Q8 四格在 320／390 寬度大小一致、不超出畫面、可點範圍至少 44px', all(not v['over'] and v['sameH'] and v['sameW'] and v['minH'] >= 44 for v in wq.values()), wq)
+    # ===== V9.9 整合重複入口、統一按鈕大小 =====
+    def sub(pg_, k): pg_.evaluate("setTab('sub',{sub:'%s'})" % k); pg_.wait_for_timeout(300)
+    OLDTXT = "(()=>{ const t=document.querySelector('.view.active').innerHTML; return ['不會自動同步','Claude 帳號的私人空間','用<strong>同一個 Artifact 連結</strong>打開新版本','不是跨裝置的雲端同步'].filter(x=>t.indexOf(x)>-1); })()"
+    sub(pj, 'settings')
+    st = pj.evaluate("""(()=>{ const v=document.querySelector('.view.active'); const ti=[...v.children].map(c=>{ const h=c.querySelector&&c.querySelector('summary b,h3,strong'); return h?h.textContent.trim():''; }).filter(Boolean);
+      const adv=v.querySelector('#v99SetAdv'); return {ti, open:adv&&adv.open, inAdv:adv?[...adv.querySelectorAll('.card h3')].map(h=>h.textContent.trim()):[], clear:!!(adv&&[...adv.querySelectorAll('button')].some(b=>/清除全部資料/.test(b.textContent))), file:!!(adv&&adv.querySelector('input[type=file]')), priv:(v.querySelector('#v81About')||{}).innerText||'' }; })()""")
+    old1 = pj.evaluate(OLDTXT)
+    ck('J1 設定頁：常用的（關於、資料安全中心、外觀、行程版本）在前；舊版備份與一致性檢查收進「進階工具」，按鈕都還在；過時說明已更正',
+       st['ti'][:4] == ['關於與版本', '資料安全中心', '外觀', '行程版本'] and st['open'] is False and len(st['inAdv']) >= 3 and st['clear'] and st['file']
+       and '自動同步到你們的雲端資料庫' in st['priv'] and '需要帳號登入' in st['priv'] and not old1, (st, old1))
+    pj.click('#v99SetAdv > summary'); pj.wait_for_timeout(200)
+    vis = pj.evaluate("[...document.querySelectorAll('#v99SetAdv button')].filter(b=>b.getBoundingClientRect().height>0).length")
+    ck('J2 設定頁「進階工具」點開後，舊版按鈕看得到、能按', vis >= 3, vis)
+    sub(pj, 'datasafety')
+    ds = pj.evaluate("""(()=>{ const v=document.querySelector('.view.active'); const ti=[...v.children].map(c=>{ const h=c.querySelector&&c.querySelector('summary b,h3,strong'); return h?h.textContent.trim():''; }).filter(Boolean);
+      const o=v.querySelector('#v99SafeOld'); const b=v.querySelector('#v99Upd [data-v80p0="preupdate"]'); const r=b&&b.getBoundingClientRect();
+      return {ti, old:!!(o&&o.querySelector('#v91Card')&&o.querySelector('#v80Rescue')), btn:!!(r&&r.height>=40), steps:(v.querySelector('#v99Upd')||{}).innerText||''}; })()""")
+    old2 = pj.evaluate(OLDTXT)
+    ck('J3 資料安全中心：「更新網站前：先備份」排在最前面、按鈕看得到；Artifact 時期的搬家與救援工具收進「舊版工具」；過時說明已更正',
+       ds['ti'][:4] == ['資料安全', '更新網站前：先備份', '雲端同步（帳號登入）', '下載備份'] and ds['old'] and ds['btn'] and '有新版本，點這裡更新' in ds['steps'] and not old2, (ds, old2))
+    sub(pj, 'expenses')
+    ex = pj.evaluate("""(()=>{ const s=document.getElementById('v80Safe_exp'), q=document.querySelector('.view.active .v81e-h'); if(!s||!q) return null;
+      return {after: !!(q.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING), qTop: Math.round(q.getBoundingClientRect().top)}; })()""")
+    ck('J4 花費頁：沒有紅色警示時，資料安全列在「快速記帳」下面，快速記帳不用往下捲', bool(ex) and ex['after'] and ex['qTop'] < 260, ex)
+    sizes = {}
+    for k, sel in (('contacts', '.view.active .v80-chips button'), ('phrase', '.view.active .v80-chips button'), ('pcenter', '.view.active .v81-nm')):
+        sub(pj, k); sizes[k] = pj.evaluate("Math.min(...[...document.querySelectorAll('%s')].map(b=>b.getBoundingClientRect().height).filter(h=>h>0))" % sel)
+    pj.evaluate("setTab('map')"); pj.wait_for_timeout(300)
+    sizes['map'] = pj.evaluate("Math.min(...[...document.querySelectorAll('.view.active a.tag')].map(b=>b.getBoundingClientRect().height).filter(h=>h>0))")
+    ck('J5 小按鈕統一放大：篩選按鈕、待辦名稱至少 40px，地圖連結至少 36px', sizes['contacts'] >= 40 and sizes['phrase'] >= 40 and sizes['pcenter'] >= 40 and sizes['map'] >= 36, sizes)
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
@@ -316,6 +346,8 @@ try:
     sql("update app_settings set value='true'::jsonb where key='public_mode'")
     cg, pg = newpage(); pg.goto(BASE); loaded(pg); sync(pg)
     ck('G1 公開模式：打開網址直接進入 App，不用登入、不用選人', pg.evaluate("APP_VERSION") == 'V9.0-b1' and pg.query_selector('#jzLogin') is None)
+    pg.evaluate("setTab('sub',{sub:'settings'})"); pg.wait_for_timeout(300)
+    ck('J6 公開模式時，設定頁的隱私說明會寫出「不用登入也能進入」', '不用登入也能進入' in pg.evaluate("(document.querySelector('#v81About')||{}).innerText||''"))
     ck('G2 訪客看得到共同資料與兩人的日誌', pg.evaluate("STATE.expenses.some(x=>/^off-/.test(x.id)) && STATE.flowJournal.jun.d01==='均大的私人流日' && STATE.flowJournal.zi.d02==='姿大的私人流日'"))
     ck('G3 狀態列顯示「公開」「訪客」與「換人」', all(t in pg.inner_text('#jzSync') for t in ('公開', '訪客', '換人')), pg.inner_text('#jzSync'))
     mut(pg, "STATE.expenses.push({id:'t-guest',name:'訪客新增',twd:7}); STATE.flowJournal.zi.d09='訪客寫在姿大的日誌'"); sync(pg); sync(pz)

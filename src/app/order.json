@@ -123,5 +123,6 @@
  "modules/v96_plants.js",
  "modules/v97_itincheck.js",
  "modules/v98_quick.js",
+ "modules/v99_tidy.js",
  "init.js"
 ]
