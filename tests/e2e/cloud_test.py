@@ -370,6 +370,38 @@ try:
     ck('FL7 機票及火車 5 張航班卡、預訂顯示 5 段、3/16 時區小標在長榮與抵台那兩格、資料檢查沒有果阿的警告',
        tp['n'] == 5 and '單一航廈' in tp['t'] and 'App 不追蹤這兩段' not in tp['t'] and '航班 5 段已購買' in bk and len(tz) == 2 and tz[0].startswith('19:55') and tz[1].startswith('04:20')
        and all(x[1] for x in au) and len(au) == 3 and not pj._errs, (tp['n'], bk, tz, au, pj._errs[:2]))
+    # ===== V10.1 今日探險：依地點類型的現場模式、機場車站飯店導航 =====
+    pj.evaluate("setTab('home')"); pj.wait_for_timeout(200)
+    SLOT = "(()=>{ const d=DATA.itinerary.find(x=>x.id==='%s'); const i=d.slots.findIndex(s=>/%s/.test(s[1])); return {k:v81xPlace(d,d.slots[i][1]), u:u85NavFor(d,d.slots[i][1])||'', key:slotKey(d,i)}; })()"
+    m1 = pj.evaluate(SLOT % ('d06', 'Mehtab Bagh')); m2 = pj.evaluate(SLOT % ('d09', 'Chaukhandi')); m3 = pj.evaluate(SLOT % ('d04', 'Govind Dev Ji'))
+    ck('FM1 導航對應修正：3/1 月光花園不再導到泰姬瑪哈陵、3/3 五比丘迎佛塔不再導到達美克佛塔、Govind Dev Ji 有自己的導航',
+       m1['k'] == 'mehtab' and m2['k'] == 'chaukhandi' and m3['k'] is None and 'Govind' in urllib.parse.unquote(m3['u']), (m1, m2, m3))
+    pj.evaluate("activeDay='d14'; setTab('itin')"); pj.wait_for_timeout(400)
+    r14 = pj.evaluate("""(()=>{ const v=document.querySelector('#v-itin'); const b=[...v.querySelectorAll('.v81x-tl [data-u85visit]')].map(x=>x.textContent.trim()); const a=[...v.querySelectorAll('.v81x-tl a[href]')].map(x=>decodeURIComponent(x.href));
+      return {airport:b.filter(x=>x==='機場現場').length, hotel:b.filter(x=>x==='飯店資訊').length, t1:a.filter(x=>/Terminal 1/.test(x)).length, resort:a.filter(x=>/Goa resort/i.test(x)).length}; })()""")
+    ck('FM2 3/8 時間軸：機場的每一格都有「機場現場」與德里 T1 導航；果阿度假村還沒確定，不產生導航', r14['airport'] >= 4 and r14['t1'] >= 3 and r14['hotel'] >= 1 and r14['resort'] == 0, r14)
+    pj.evaluate("activeDay='d22'; setTab('itin')"); pj.wait_for_timeout(400)
+    k22 = pj.evaluate(SLOT % ('d22', '在 T1 領取行李'))['key']
+    pj.click('[id="v81x-%s"] [data-u85visit]' % k22); pj.wait_for_timeout(500)
+    hv = pj.evaluate("""(()=>{ const v=document.getElementById('u85Visit'); return {open:!v.hidden, t:v.innerText, n:v.querySelectorAll('[data-v101chk]').length}; })()""")
+    pj.click('#u85Visit [data-v101chk="0"]'); pj.wait_for_timeout(300); st_j = sync(pj)
+    rec = sql("select data from records where collection='st:field_chk' and record_key='hub:del3:d22'")
+    pj.click('[data-u85vclose]'); pj.wait_for_timeout(300); pj.click('[id="v81x-%s"] [data-u85visit]' % k22); pj.wait_for_timeout(400)
+    again = pj.evaluate("document.querySelector('#u85Visit [data-v101chk=\"0\"]').checked"); pj.click('[data-u85vclose]'); pj.wait_for_timeout(300)
+    ck('FM3 3/16 轉機現場：兩段航班、給司機看的 T3 英文地址、出發前檢查可勾選，勾選會同步到雲端且重開還在',
+       hv['open'] and 'QP 1814' in hv['t'] and 'BR368' in hv['t'] and 'Terminal 3' in hv['t'] and hv['n'] == 5 and len(rec) == 1 and again, (hv['n'], hv['t'][:160], rec[:1], again))
+    def visit(day, rx):
+        pj.evaluate("activeDay='%s'; setTab('itin')" % day); pj.wait_for_timeout(300)
+        k = pj.evaluate(SLOT % (day, rx))['key']; pj.click('[id="v81x-%s"] .u85-vbtn' % k); pj.wait_for_timeout(400)
+        r = pj.evaluate("""(()=>{ const v=document.getElementById('u85Visit'); return {h:[...v.querySelectorAll('.u85-vb > section.card h3')].map(x=>x.textContent), t:v.innerText, ask:v.querySelectorAll('[data-u85ask]').length, exp:!!v.querySelector('[data-v81quick="expense"]'), more:!!v.querySelector('.v101-more')}; })()""")
+        pj.click('[data-u85vclose]'); pj.wait_for_timeout(250); return r
+    vm, vg, vt = visit('d03', 'Chandni'), visit('d08', 'Assi Ghat'), visit('d02', 'Kalkaji')
+    ck('FM4 景點現場模式依類型：市集＝議價與安全＋記一筆；河壇＝安全與禮節、不顯示空的神祇區、問導遊有問題；寺廟保留參拜規則＋一般參拜提醒',
+       '逛市集' in vm['h'][0] and vm['exp'] and '河壇現場' in vg['h'][0] and not any('神祇與故事' in x for x in vg['h']) and vg['ask'] == 3
+       and '參拜規則' in vt['h'][0] and vt['more'] and [x[0] for x in vg['h']] == [str(i + 1) for i in range(len(vg['h']))], (vm['h'], vg['h'], vt['h']))
+    pj.evaluate("activeDay='d14'; setTab('itin')"); pj.wait_for_timeout(300); pj.evaluate("u85Sheet('nav')"); pj.wait_for_timeout(300)
+    ns = pj.inner_text('#u85Sheet'); pj.evaluate("u85SheetClose()")
+    ck('FM5 導航面板列出交通地點（德里 T1、果阿 Mopa 機場）；度假村沒確定時寫「還沒確定」不給導航', '交通與其他地點' in ns and 'Terminal 1' in ns and 'Mopa' in ns and '住宿還沒確定名稱與地址' in ns and not pj._errs, (ns[:300], pj._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

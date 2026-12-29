@@ -125,5 +125,6 @@
  "modules/v98_quick.js",
  "modules/v99_tidy.js",
  "modules/v100_domflights.js",
+ "modules/v101_field.js",
  "init.js"
 ]
