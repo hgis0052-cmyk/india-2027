@@ -126,5 +126,6 @@
  "modules/v99_tidy.js",
  "modules/v100_domflights.js",
  "modules/v101_field.js",
+ "modules/v102_tix.js",
  "init.js"
 ]

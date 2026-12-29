@@ -3,7 +3,7 @@
 外面由 tests/e2e/mock-supabase.mjs 模擬 Supabase 的登入與 REST 介面，瀏覽器用真正的 supabase-js 連線。
 這是電腦上的 Chromium 模擬，不是 iPhone 實機。
 用法：python3 tests/e2e/cloud_test.py <V9.0-b1 離線版 HTML> <private 目錄>"""
-import json, sys, os, re, time, subprocess, threading, http.server, socketserver, functools, tempfile, glob, urllib.request, urllib.parse, hashlib
+import json, sys, os, re, time, subprocess, threading, http.server, socketserver, functools, tempfile, glob, urllib.request, urllib.parse, hashlib, base64
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -402,6 +402,14 @@ try:
     pj.evaluate("activeDay='d14'; setTab('itin')"); pj.wait_for_timeout(300); pj.evaluate("u85Sheet('nav')"); pj.wait_for_timeout(300)
     ns = pj.inner_text('#u85Sheet'); pj.evaluate("u85SheetClose()")
     ck('FM5 導航面板列出交通地點（德里 T1、果阿 Mopa 機場）；度假村沒確定時寫「還沒確定」不給導航', '交通與其他地點' in ns and 'Terminal 1' in ns and 'Mopa' in ns and '住宿還沒確定名稱與地址' in ns and not pj._errs, (ns[:300], pj._errs[:2]))
+    # ===== V10.2 今日票券 =====
+    pj.evaluate("v102Date='2027-03-08'; setTab('sub',{sub:'todaytix'})"); pj.wait_for_timeout(400)
+    tt = pj.evaluate("(()=>{ const v=document.querySelector('.view.active'); return {t:v.innerText, fl:v.querySelectorAll('.v102-fl').length}; })()")
+    pj.evaluate("v102Date=null; activeDay='d14'; setTab('itin')"); pj.wait_for_timeout(300); pj.evaluate("u85Sheet('tix')"); pj.wait_for_timeout(300)
+    sh = pj.inner_text('#u85Sheet'); has_btn = pj.evaluate("!!document.querySelector('#u85Sheet [data-sub=\"todaytix\"]')"); pj.evaluate("u85SheetClose()")
+    tile = pj.evaluate("V98_T.tickets[2]")
+    ck('TK1 今日票券：3/8 顯示 Akasa 航班卡、訂位代號待填寫；今日探險的票券面板有入口並列出國內航班；首頁「電子票券」改開今日票券',
+       tt['fl'] == 1 and 'QP 1817' in tt['t'] and '待填寫' in tt['t'] and has_btn and 'QP 1817' in sh and 'todaytix' in tile, (tt['fl'], sh[:200], tile))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
@@ -466,12 +474,20 @@ try:
     po.wait_for_function("caches.open('jz-photos-v1').then(c=>c.keys()).then(a=>a.length>=100)", timeout=60000)
     ck('H3 內建景點照片也存在手機（離線可看）', po.evaluate("caches.open('jz-photos-v1').then(c=>c.keys()).then(a=>a.length)") >= 100)
     ck('H4 私人內容存了一份在這台手機（離線開啟用）', po.evaluate("new Promise(ok=>{const r=indexedDB.open('jz-boot');r.onsuccess=()=>{const g=r.result.transaction('kv').objectStore('kv').get('last');g.onsuccess=()=>ok(!!(g.result&&g.result.code&&Object.keys(g.result.code).length>20))}})"))
+    po.wait_for_function("caches.open('jz-photos-v1').then(c=>c.match('/vendor/jsQR-1.4.0.js')).then(m=>!!m)", timeout=30000)
     co.set_offline(True)
     po.reload(); loaded(po)
     ck('H5 沒有網路也能打開：從手機上的存檔開啟，私人內容與首頁都在', po.evaluate("window.JZ_CLOUD.offline===true && typeof ASTRO_LAYER!=='undefined' && !!document.querySelector('#v-home .u83-m4')") and po.is_visible('#jzOffNote'))
     mut(po, "STATE.expenses.push({id:'t-offline-chai',date:'2027-02-24',city:'德里',name:'離線測試奶茶',cat:'餐飲',cur:'INR',amount:30,twd:12,payer:'jun',paid:true})")
     po.wait_for_timeout(800)
     ck('H6 離線新增花費：先存在手機，狀態顯示離線待同步', '離線' in text(po) and len(sql("select 1 from records where collection='st:expenses' and record_key='t-offline-chai'")) == 0, text(po))
+    qr_b64 = base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'test_ticket_qr.png'), 'rb').read()).decode()
+    po.evaluate("""(b)=>{ const bin=atob(b), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return docsLoad().then(()=>v80AddDoc(new File([u],'ticket.png',{type:'image/png'}),{title:'離線測試電子票',cat:'電子機票',date:'2027-02-23',who:'both'})); }""", qr_b64)
+    po.evaluate("v102Date='2027-02-23'; setTab('sub',{sub:'todaytix'})"); po.wait_for_timeout(500)
+    po.click('.v102-doc [data-v102qr="1"]'); po.wait_for_function("!!document.getElementById('v102Qr') || /找不到|還沒存到/.test((document.getElementById('v102Hint')||{}).textContent||'')", timeout=15000)
+    qr_ok = po.evaluate("(()=>{ const c=document.getElementById('v102Qr'); return !!c && c.width>=900 && document.getElementById('v102Img').hidden; })()")
+    po.click('[data-v102v="close"]'); po.wait_for_timeout(200)
+    ck('TK2 沒有網路時：今日票券打得開，電子票能全螢幕，QR Code 能找出來並放大（工具程式已存在手機）', qr_ok and not po.evaluate("!!document.getElementById('v102V')") and not po._errs, (qr_ok, po._errs[:2]))
     co.set_offline(False); po.evaluate("dispatchEvent(new Event('online'))"); po.wait_for_timeout(500); st = sync(po)
     ck('H7 恢復網路後自動上傳到雲端', len(sql("select 1 from records where collection='st:expenses' and record_key='t-offline-chai'")) == 1, st.get('short') if isinstance(st, dict) else st)
     ck('H8 離線與恢復過程沒有程式錯誤', not po._errs, po._errs[:3])
