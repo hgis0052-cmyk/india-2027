@@ -128,5 +128,6 @@
  "modules/v101_field.js",
  "modules/v102_tix.js",
  "modules/v103_prep.js",
+ "modules/v104_stay.js",
  "init.js"
 ]

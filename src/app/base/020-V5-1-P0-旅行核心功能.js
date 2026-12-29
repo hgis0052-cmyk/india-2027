@@ -173,7 +173,7 @@ function subBooking(){
     +'<div class="card"><h3>預訂項目</h3><div style="overflow-x:auto"><table class="p0-tbl"><tr><th>類別</th><th>項目</th><th>金額</th><th>付款</th><th>預訂狀態</th><th></th></tr>'+bkRows+'</table></div>'
     +'<h3 style="margin-top:14px">新增預訂</h3><div class="grid cols2">'
     +'<label>類別'+sel("bkCat",P0_BOOK_CATS)+'</label>'
-    +'<label>名稱<input id="bkTitle" type="text" placeholder="例如：Dev Mahal 兩晚"></label>'
+    +'<label>名稱<input id="bkTitle" type="text" placeholder="例如：齋浦爾飯店兩晚"></label>'
     +'<label>日期<input id="bkDate" type="text" placeholder="例如：2027-02-25"></label>'
     +'<label>金額（新台幣）<input id="bkAmount" type="number" min="0" step="1"></label>'
     +'<label>付款狀態'+sel("bkPay",P0_PAY)+'</label>'

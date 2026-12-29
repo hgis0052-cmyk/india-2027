@@ -366,7 +366,7 @@ try:
     pj.evaluate("setTab('sub',{sub:'booking'})"); pj.wait_for_timeout(300); bk = pj.inner_text('.v81b-sum')
     pj.evaluate("activeDay='d22'; setTab('itin')"); pj.wait_for_timeout(400)
     tz = pj.evaluate("[...document.querySelectorAll('#v-itin .v81x-tz')].map(x=>x.closest('.time').textContent)")
-    au = pj.evaluate("v80Audit().filter(r=>/果阿|轉機/.test(r.label)).map(r=>[r.label,r.ok,r.level])")
+    au = pj.evaluate("v80Audit().filter(r=>/果阿|轉機/.test(r.label)&&!/住宿 21 晚/.test(r.label)).map(r=>[r.label,r.ok,r.level])")
     ck('FL7 機票及火車 5 張航班卡、預訂顯示 5 段、3/16 時區小標在長榮與抵台那兩格、資料檢查沒有果阿的警告',
        tp['n'] == 5 and '單一航廈' in tp['t'] and 'App 不追蹤這兩段' not in tp['t'] and '航班 5 段已購買' in bk and len(tz) == 2 and tz[0].startswith('19:55') and tz[1].startswith('04:20')
        and all(x[1] for x in au) and len(au) == 3 and not pj._errs, (tp['n'], bk, tz, au, pj._errs[:2]))
@@ -432,6 +432,54 @@ try:
     t3 = pj.evaluate("(()=>{ const t=STATE.prepTasks.find(x=>x.title==='測試新增事項PR3'); return t?[t.id,t.cat,v81Grp(t)]:null; })()")
     pj.evaluate("(()=>{ const i=STATE.prepTasks.findIndex(x=>x.title==='測試新增事項PR3'); if(i>-1){ STATE.prepTasks.splice(i,1); pSave(); v81Refresh(); } })()"); sync(pj)
     ck('PR3 在「導遊與門票」新增的事項，留在同一個分類；頁面沒有程式錯誤', bool(t3) and t3[2] == '導遊與門票' and not pj._errs, (t3, pj._errs[:2]))
+    # ===== V10.4 住宿整合：今晚住哪裡、換飯店提醒、住宿費用 =====
+    sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code','STAYS_PUB.106',$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', 'STAYS_PUB.106.js'), encoding='utf-8').read()}), jun_id)
+    pj.reload(); loaded(pj); pj.wait_for_timeout(600); sync(pj)
+    exp0 = pj.evaluate("v80ExpTotals().total")
+    pj.evaluate("activeDay='d07'; setTab('itin')"); pj.wait_for_timeout(400)
+    st1 = pj.evaluate("""(()=>{ const h3=DATA.hotels.find(h=>h.id==='h3'), h4=DATA.hotels.find(h=>h.id==='h4'); const chg=document.querySelector('.v104-chg'), c=document.getElementById('v104-h4');
+      return {chg:chg?chg.innerText:'', card:c?c.innerText:'', h3:h3.zh, h4:h4.zh, pub:Object.keys(V104_PUB).length}; })()""")
+    pj.evaluate("activeDay='d22'; setTab('itin')"); pj.wait_for_timeout(300); none22 = pj.evaluate("(document.querySelector('.v104-none')||{}).innerText||''")
+    pj.evaluate("activeDay='d01'; setTab('itin')"); pj.wait_for_timeout(300); d01 = pj.evaluate("(()=>{ const c=document.getElementById('v104-h1'); return {t:c?c.innerText:'', nav:!!(c&&c.querySelector('a.v104-btn.pri'))}; })()")
+    ck('ST1 每日行程「今晚住哪裡」：3/1 顯示換飯店提醒（退房→入住）與第 1/3 晚；最後一天寫搭機返台；德里還在候選時不給導航',
+       st1['pub'] == 4 and '今天換飯店' in st1['chg'] and st1['h3'] in st1['chg'] and st1['h4'] in st1['chg'] and '第 1 晚／共 3 晚' in st1['card'] and '返回飯店' in st1['card']
+       and '搭機返台' in none22 and '候選' in d01['t'] and not d01['nav'], (st1['chg'][:120], st1['card'][:120], none22[:40], d01))
+    pj.evaluate("activeDay='d07'; v104Open={h4:true}; v104Edit='h4'; setTab('itin')"); pj.wait_for_timeout(400)
+    F = '[data-v104form="h4"] '
+    pj.fill(F + '[name=total]', '54000'); pj.select_option(F + '[name=cur]', 'INR'); pj.fill(F + '[name=rate]', '0.38'); pj.fill(F + '[name=roomType]', '測試房型'); pj.fill(F + '[name=guests]', '2'); pj.select_option(F + '[name=bookState]', '已確認')
+    pj.click(F + 'button[type=submit]'); pj.wait_for_timeout(500); sync(pj)
+    hs = pj.evaluate("JSON.stringify(STATE.hotelStatus.h4)"); tk = pj.evaluate("STATE.prepTasks.filter(t=>t.link&&t.link.kind==='hotel'&&t.link.id==='h4').map(t=>t.status)")
+    rec = sql("select data from records where collection='st:hotel_status' and record_key='h4'")
+    pj.evaluate("setTab('sub',{sub:'hotels'})"); pj.wait_for_timeout(300); hp = pj.evaluate("!!(document.querySelector('[data-hotel-confirm=\"h4\"]')||{}).checked")
+    ck('ST2 編輯住宿資料：總金額 INR 54,000 以訂房時匯率存成 NT$20,520；訂房已確認 → 行前任務完成、飯店住宿頁同步打勾、雲端也有',
+       '"totalTwd":20520' in hs and '"guests":2' in hs and tk and all(x == '已完成' for x in tk) and hp and len(rec) == 1 and '20520' in json.dumps(rec[0]['data']), (hs, tk, hp, rec[:1]))
+    pj.evaluate("v104PayStart('h4')"); pj.wait_for_timeout(500)
+    pj.fill('#v80ExpForm [name=amount]', '20000'); pj.select_option('#v80ExpForm [name=stayPay]', '訂金')
+    sid = pj.evaluate("document.querySelector('#v80ExpForm [name=stayId]').value"); pj.click('#v80ExpForm button[type=submit]'); pj.wait_for_timeout(500)
+    pj.evaluate("v104PayStart('h4')"); pj.wait_for_timeout(500)
+    pj.fill('#v80ExpForm [name=amount]', '9999'); pj.fill('#v80ExpForm [name=name]', '住宿未付款測試')
+    pj.evaluate("(()=>{ const f=document.getElementById('v80ExpForm'); f.querySelector('details.v81e-adv').open=true; f.elements.namedItem('paid').checked=false; })()"); pj.click('#v80ExpForm button[type=submit]'); pj.wait_for_timeout(500); sync(pj)
+    pay = pj.evaluate("(()=>{ const p=v104Pays('h4'); return {a:p.actual, u:p.unpaid, cur:p.unpaidCur, st:p.state, n:p.mine.length, up:p.unpaidRecs.length, dep:p.byType['訂金']}; })()")
+    exp1 = pj.evaluate("v80ExpTotals().total")
+    ck('ST3 記一筆住宿付款：自動帶入飯店；付訂金 INR 20,000 → 已付 NT$7,600、未付 INR 34,000；未付款的紀錄與訂單金額都不算進花費（總支出只多 NT$7,600）',
+       sid == 'h4' and pay['a'] == 7600 and pay['u'] == 34000 and pay['cur'] == 'INR' and pay['st'] == '已付部分' and pay['up'] == 1 and pay['dep'] == 7600 and round(exp1 - exp0) == 7600, (sid, pay, exp0, exp1))
+    pj.evaluate("STATE.rates.INR=0.5; saveState('')"); pj.wait_for_timeout(200)
+    after = pj.evaluate("(()=>{ const x=STATE.expenses.find(e=>e.stayId==='h4'&&e.paid); return [x.twd, STATE.hotelStatus.h4.totalTwd, v104Pays('h4').actual]; })()")
+    pj.evaluate("STATE.rates.INR=0.38; saveState('')")
+    pj.evaluate("setTab('sub',{sub:'expenses'})"); pj.wait_for_timeout(400)
+    ec = pj.evaluate("(()=>{ const c=document.getElementById('v104Exp'); const prev=c&&c.previousElementSibling; return {t:c?c.innerText:'', near:!!(prev&&/各類別/.test(prev.innerText))}; })()")
+    ck('ST4 更新匯率後：已入帳金額與訂單換算都不變；記帳頁「住宿費用明細」放在各類別旁，列出 7 段住宿', after == [7600, 20520, 7600] and ec['near'] and '住宿費用明細' in ec['t'] and '21 晚' in ec['t'] and ec['t'].count('晚・') >= 7, (after, ec['near'], ec['t'][:200]))
+    pj.evaluate("activeDay='d01'; v104Open={h1:true}; v104Edit='h1'; setTab('itin')"); pj.wait_for_timeout(300)
+    pj.fill('[data-v104form="h1"] [name=nameZh]', '測試德里飯店'); pj.fill('[data-v104form="h1"] [name=nameEn]', 'Test Delhi Hotel'); pj.click('[data-v104form="h1"] button[type=submit]'); pj.wait_for_timeout(400)
+    rn = pj.evaluate("(()=>{ const c=document.getElementById('v104-h1'); return {card:c.innerText, nav:!!c.querySelector('a.v104-btn.pri'), data:DATA.hotels.find(h=>h.id==='h1').zh}; })()")
+    pj.evaluate("setTab('sub',{sub:'hotels'})"); pj.wait_for_timeout(300); hpn = pj.evaluate("document.querySelector('.view.active').innerText.indexOf('Test Delhi Hotel')>-1")
+    pj.evaluate("(()=>{ const s=Object.assign({},STATE.hotelStatus.h1); delete s.nameZh; delete s.nameEn; STATE.hotelStatus.h1=s; saveState(''); v104Apply(); })()")
+    back = pj.evaluate("DATA.hotels.find(h=>h.id==='h1').zh")
+    ck('ST5 德里飯店確定後改名稱：每日行程、飯店住宿頁、導航一起更新；清掉後回到原本的候選名稱', rn['data'] == '測試德里飯店' and '測試德里飯店' in rn['card'] and rn['nav'] and hpn and '候選' in back, (rn['data'], rn['nav'], hpn, back))
+    au = pj.evaluate("v80Audit().filter(r=>/住宿 21 晚/.test(r.label)).map(r=>r.ok)")
+    pj.evaluate("""(()=>{ STATE.expenses=STATE.expenses.filter(x=>x.stayId!=='h4'); const s=Object.assign({},STATE.hotelStatus.h4); ['total','cur','rate','totalTwd','roomType','guests'].forEach(k=>delete s[k]); s.bookState='待確認'; s.confirmed=false; STATE.hotelStatus.h4=s;
+      STATE.prepTasks.filter(t=>t.link&&t.link.kind==='hotel'&&t.link.id==='h4').forEach(t=>pSetStatus(t,t.v81prev&&t.v81prev!=='已完成'?t.v81prev:'待確認')); saveState(''); })()"""); sync(pj)
+    ck('ST6 資料一致性：住宿 21 晚（北印度 12、德里過渡 1、果阿 8）；測試資料清除後總支出回到原本；沒有程式錯誤', au == [True] and round(pj.evaluate("v80ExpTotals().total")) == round(exp0) and not pj._errs, (au, pj._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

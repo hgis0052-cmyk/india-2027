@@ -156,6 +156,8 @@ function v80SubmitExpense(f){
   const id=g("id"), old=id?(STATE.expenses||[]).find(x=>x.id===id):null;
   const owner=g("owner"); const paidEl=f.elements.namedItem("paid");
   const rec=Object.assign({},old||{},{id:id||("e"+Date.now()+Math.floor(Math.random()*1000)),kind,date:g("date")||v80ExpDate(),time:g("time"),city:String(g("city")||"").trim(),name,cat:g("cat"),cur,amount,rate,twd:Math.round(amount*rate*100)/100,cardTwd:g("cardTwd")?Number(g("cardTwd")):"",method:g("method"),payer:g("payer"),owner,ratioJun:owner==="jun"?100:(owner==="zi"?0:(owner==="shared"?50:Math.max(0,Math.min(100,Number(g("ratioJun"))||0)))),shared:owner==="shared",paid:paidEl?paidEl.checked:true,note:String(g("note")||"").trim(),refundOf:g("refundOf")||(old&&old.refundOf)||"",updatedAt:new Date().toISOString()});
+  /* V10.4 住宿：付款紀錄連到哪一間飯店（只有分類是「住宿」時才記，換成別的分類就取消連結） */
+  { const sEl=f.elements.namedItem("stayId"); if(sEl){ const sv=g("cat")==="住宿"?String(sEl.value||""):""; rec.stayId=sv; rec.stayPay=sv?String(g("stayPay")||""):""; } }
   if(old&&old.id==="seed-flight-eva-2027"&&Number(old.amount)===@@TOKEN:t5@@&&amount!==@@TOKEN:t5@@) rec.note=(rec.note?rec.note+"；":"")+"（已由使用者修改金額）";
   const fileEl=f.elements.namedItem("receiptFile"); const file=fileEl&&fileEl.files&&fileEl.files[0];
   const done=()=>{ const i=(STATE.expenses||[]).findIndex(x=>x.id===rec.id); if(i>-1) STATE.expenses[i]=rec; else STATE.expenses.push(rec); v80ExpEdit=null; v80ExpRefund=null; saveState(old?"已儲存修改":"已記一筆"); rerenderCurrent(); };
