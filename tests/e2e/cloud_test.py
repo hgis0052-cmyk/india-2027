@@ -410,6 +410,28 @@ try:
     tile = pj.evaluate("V98_T.tickets[2]")
     ck('TK1 今日票券：3/8 顯示 Akasa 航班卡、訂位代號待填寫；今日探險的票券面板有入口並列出國內航班；首頁「電子票券」改開今日票券',
        tt['fl'] == 1 and 'QP 1817' in tt['t'] and '待填寫' in tt['t'] and has_btn and 'QP 1817' in sh and 'todaytix' in tile, (tt['fl'], sh[:200], tile))
+    # ===== V10.3 行前準備：7 大分類＋母任務／子任務 =====
+    pj.evaluate("setTab('sub',{sub:'pcenter'})"); pj.wait_for_timeout(300)
+    pr = pj.evaluate("""(()=>{ const names=V81_GROUPS.map(g=>g[0]); const open=v81Tasks().filter(t=>pIsActive(t)&&!pIsDone(t)); const miss=open.filter(t=>names.indexOf(v81Grp(t))<0).map(t=>t.id);
+       return {names, miss, hdr:document.querySelectorAll('#v81Wrap .v81-ch').length, note:document.getElementById('v81Wrap').innerText}; })()""")
+    ck('PR1 行前準備分成 7 大分類，每一項待辦都在其中一類；說明改成「會同步到雲端」',
+       pr['names'] == ['證件與簽證', '機票與交通', '住宿', '導遊與門票', '金錢、網路與保險', '行李、健康與其他', '行前學習'] and not pr['miss'] and pr['hdr'] == 7 and '資料只存在這台裝置' not in pr['note'] and '同步到雲端' in pr['note'], (pr['names'], pr['miss'], pr['hdr']))
+    pj.evaluate("v81Open=new Set(['證件與簽證']); v103GOpen={'印度電子簽證':true}; v81Refresh()"); pj.wait_for_timeout(300)
+    PH = '[data-v103g="證件與簽證|印度電子簽證"]'
+    before = pj.inner_text(PH)
+    pj.click('#v81Wrap .v103-kids [data-v81ck="D04"]'); pj.wait_for_timeout(400); sync(pj)
+    after = pj.inner_text(PH)
+    rec = sql("select data from records where collection='st:prep_tasks' and record_key='D04'")
+    pj.evaluate("v81Toggle('D04')"); pj.wait_for_timeout(300); sync(pj)
+    back = pj.evaluate("pIsDone(pTaskById('D04'))")
+    ck('PR2 母任務「印度電子簽證」0/4：勾子任務「申辦」後變 1/4 並同步到雲端；取消勾選會還原',
+       '0/4' in before and '1/4' in after and len(rec) == 1 and '已完成' in json.dumps(rec[0]['data'], ensure_ascii=False) and back is False, (before, after, rec[:1], back))
+    pj.evaluate("v81Open=new Set(['導遊與門票']); v81Refresh()"); pj.wait_for_timeout(200)
+    gi = pj.evaluate("V81_GROUPS.findIndex(g=>g[0]==='導遊與門票')")
+    pj.fill('#v81add-%d' % gi, '測試新增事項PR3'); pj.click('[data-v81add="%d"]' % gi); pj.wait_for_timeout(300)
+    t3 = pj.evaluate("(()=>{ const t=STATE.prepTasks.find(x=>x.title==='測試新增事項PR3'); return t?[t.id,t.cat,v81Grp(t)]:null; })()")
+    pj.evaluate("(()=>{ const i=STATE.prepTasks.findIndex(x=>x.title==='測試新增事項PR3'); if(i>-1){ STATE.prepTasks.splice(i,1); pSave(); v81Refresh(); } })()"); sync(pj)
+    ck('PR3 在「導遊與門票」新增的事項，留在同一個分類；頁面沒有程式錯誤', bool(t3) and t3[2] == '導遊與門票' and not pj._errs, (t3, pj._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

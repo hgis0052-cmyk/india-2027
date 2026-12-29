@@ -127,5 +127,6 @@
  "modules/v100_domflights.js",
  "modules/v101_field.js",
  "modules/v102_tix.js",
+ "modules/v103_prep.js",
  "init.js"
 ]
