@@ -577,6 +577,75 @@ try:
     pj.evaluate("setTab('sub',{sub:'emergency'})"); pj.wait_for_timeout(300); sos = pj.evaluate("document.querySelector('.view.active').innerText")
     ck('PH3 清除確認後兩台都清掉；按鈕夠大；緊急求助頁也用修正後的句子；沒有程式錯誤',
        pj.evaluate("v107Ck('basic-15')") is None and pz.evaluate("v107Ck('basic-15')") is None and pz.evaluate("v107Ck('basic-01')") is None and tap >= 44 and 'इमरजेंसी' in sos and not pj._errs and not pz._errs, (tap, pj._errs[:2], pz._errs[:2]))
+    # ===== 全站智慧地圖（V10.8）：每日地圖、景點地圖工具、旅行地圖 8 圖層、住宿、離線 =====
+    _tile = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'test_map_tile.png'), 'rb').read()
+    for _c in (ctxJ, pz.context):
+        _c.route('https://tile.openstreetmap.org/**', lambda r: r.fulfill(status=200, body=_tile, headers={'content-type': 'image/png'}))
+    pj.evaluate("activeDay='d06'; setTab('itin')"); pj.wait_for_timeout(300)
+    m0 = pj.evaluate("(()=>{ const c=document.getElementById('v108Day'); return {card:!!c, geo:Object.keys(V108_GEO.p).length, nog:document.querySelectorAll('#v108Day .v108-nog').length}; })()")
+    ck('MP1 地點座標還沒放進資料庫時：每日地圖照常顯示，沒有座標的地點註明「座標待確認」，導航改用名稱', m0['card'] and m0['geo'] == 0 and m0['nog'] >= 5 and not pj._errs, (m0, pj._errs[:2]))
+    sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code','GEO.108',$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', 'GEO.108.js'), encoding='utf-8').read()}), jun_id)
+    pj.reload(); loaded(pj); pj.wait_for_timeout(800)
+    days = pj.evaluate(r"""(()=>{ const out=[]; DATA.itinerary.forEach(d=>{ activeDay=d.id; setTab('itin');
+        const c=document.getElementById('v108Day'), S=v108Stops(d), R=v108Routes(S), real=S.filter(p=>p.kind!=='hotel');
+        const legs=[...document.querySelectorAll('#v108Day .v108-leg')].map(x=>x.textContent);
+        const urls=[...document.querySelectorAll('#v108Day a[href*="/maps/dir/"]')].map(a=>a.getAttribute('href'));
+        const tbd=S.filter(p=>p.kind==='hotel'&&p.st&&p.st.k==='tbd'), tbdNav=tbd.some(p=>p.nav||p.mq);
+        const back=c?[...c.querySelectorAll('.v108-acts > *')].map(x=>x.textContent).join('|'):'';
+        const free=c&&c.classList.contains('v108-free');
+        const okLegs=legs.every(t=>/直線|距離未知|搭機|搭火車/.test(t)) && legs.filter(t=>/直線/.test(t)&&!/搭/.test(t)).every(t=>/粗估|步行可到/.test(t)&&/不是即時路況/.test(t));
+        const okUrls=urls.every(u=>u.indexOf('https://www.google.com/maps/dir/?api=1&')===0) && R.every(r=>r.n<=5 && (r.url.match(/%7C/g)||[]).length<=2);
+        const tonight=u85Hotel(d), ts=tonight?v108HotelState(tonight).k:'none';
+        const okBack= free ? true : (ts==='none' ? /今晚搭機返台/.test(back) : (ts==='tbd' ? /飯店待確認/.test(back) : /返回今晚飯店/.test(back)));
+        out.push({d:d.id, card:!!c&&c.dataset.v108d===d.id, n:real.length, geo:real.filter(p=>p.geo).length, free, okLegs, okUrls, tbdNav, okBack, li:c?c.querySelectorAll('.v108-st').length:0, S:S.length}); });
+      return out; })()""")
+    bad = [x for x in days if not (x['card'] and x['okLegs'] and x['okUrls'] and not x['tbdNav'] and x['okBack'] and (x['free'] or x['li'] == x['S']))]
+    ck('MP2 22 天逐日檢查：每天都有今日探索地圖且日期一致；距離都寫「直線」、車程是粗估；Google Maps 路線每段最多 5 站；飯店待確認不產生導航；返回飯店按鈕狀態正確',
+       len(days) == 22 and not bad and sum(x['geo'] for x in days) >= 40 and sum(1 for x in days if x['free']) == 7, (len(days), bad[:3], sum(x['geo'] for x in days)))
+    pj.evaluate("activeDay='d06'; setTab('itin')"); pj.wait_for_timeout(300); pj.click('#v108Day > summary')
+    pj.wait_for_function("document.getElementById('v108DayMap') && document.getElementById('v108DayMap').dataset.pins", timeout=20000)
+    p06 = pj.evaluate("[+document.getElementById('v108DayMap').dataset.pins, v108Stops(DATA.itinerary.find(x=>x.id==='d06')).filter(p=>p.geo).length, document.querySelectorAll('#v108DayMap .leaflet-marker-icon').length]")
+    pj.evaluate("activeDay='d08'; setTab('itin')"); pj.wait_for_function("document.getElementById('v108DayMap') && document.getElementById('v108DayMap').dataset.v108d==='d08' && document.getElementById('v108DayMap').dataset.pins", timeout=20000)
+    p08 = pj.evaluate("[+document.getElementById('v108DayMap').dataset.pins, v108Stops(DATA.itinerary.find(x=>x.id==='d08')).filter(p=>p.geo).length, document.getElementById('v108Day').open, Object.keys(v108Maps).length]")
+    pj.click('#v108DayMap .leaflet-marker-icon >> nth=0'); pj.wait_for_timeout(300); pop = pj.evaluate("(document.querySelector('.leaflet-popup-content')||{}).innerText||''")
+    ck('MP3 打開地圖：圖釘數量等於有座標的地點；切換日期後地圖跟著換、保持打開、只留一個地圖；點圖釘有名稱和導航',
+       p06[0] == p06[1] == p06[2] and p06[0] >= 4 and p08[0] == p08[1] and p08[2] and p08[3] == 1 and '導航' in pop, (p06, p08, pop[:80]))
+    pj.evaluate("activeDay='d06'; setTab('itin')"); pj.wait_for_timeout(300)
+    tk = pj.evaluate("(()=>{ const d=DATA.itinerary.find(x=>x.id==='d06'); const i=d.slots.findIndex(s=>/Taj Mahal/.test(s[1])); return slotKey(d,i); })()")
+    pj.click('[data-v108spot="%s"]' % tk); pj.wait_for_function("document.querySelector('.v108-mini') && document.querySelector('.v108-mini').dataset.pins==='1'", timeout=20000)
+    sp = pj.evaluate("(()=>{ const p=document.querySelector('.v108-sp'); return {t:p.innerText, copy:(p.querySelector('[data-v108x=copy]')||{}).dataset, share:!!p.querySelector('[data-v108x=sharep]'), gm:!!p.querySelector('a[href^=\"https://www.google.com/maps/search/?api=1&query=\"]'), nav:!!p.querySelector('a[href^=\"https://www.google.com/maps/dir/?api=1&destination=\"]')}; })()")
+    pj.click('.v108-sp [data-v108x=visit]'); pj.wait_for_timeout(300); sync(pj); sync(pz)
+    vj = pj.evaluate("!!STATE.done['%s']" % tk); vz = pz.evaluate("!!STATE.done['%s']" % tk)
+    tlc = pj.evaluate("(document.querySelector('[id=\"v81x-%s\"] input.check')||{}).checked" % tk)
+    ck('MP4 景點地圖工具：小地圖、官方網站、給司機看的英文地址、Google Maps 查看、導航、複製、分享；「已造訪」和時間軸勾選是同一筆並同步',
+       'tajmahal.gov.in' in sp['t'] and 'Taj Mahal, Agra, Uttar Pradesh, India' in sp['t'] and '沒有取得' in sp['t'] and sp['copy'].get('t') == 'Taj Mahal, Agra, Uttar Pradesh, India' and sp['share'] and sp['gm'] and sp['nav'] and vj and vz and tlc,
+       (sp['t'][:160], vj, vz, tlc))
+    pj.click('.v108-sp [data-v108x=visit]'); pj.wait_for_timeout(200); sync(pj); sync(pz)
+    pj.evaluate("setTab('map')"); pj.wait_for_function("document.getElementById('v108Full') && document.getElementById('v108Full').dataset.pins", timeout=20000)
+    f0 = pj.evaluate("(()=>{ const A=v108All(); const exp=A.filter(p=>p.geo&&V108_LAYERS.some(([k])=>v108Layers[k]&&v108InLayer(p,k))).length; return {pins:+document.getElementById('v108Full').dataset.pins, exp, opt:A.filter(p=>p.optional).length, txt:document.querySelector('.view.active').textContent}; })()")
+    pj.click('[data-v108layer="sacred"]'); pj.wait_for_function("document.getElementById('v108Full').dataset.pins", timeout=20000)
+    pj.click('[data-v108layer="supply"]'); pj.wait_for_function("document.getElementById('v108Full').dataset.pins && document.querySelector('.v108-sup a[href*=\"near\"]')", timeout=20000)
+    f1 = pj.evaluate("({layers:[...document.querySelectorAll('[data-v108layer]')].length, on:[...document.querySelectorAll('[data-v108layer].on')].map(b=>b.dataset.v108layer), sup:[...document.querySelectorAll('.v108-sup a')].map(a=>a.textContent).join('|'), tecc:/Vasant Vihar/.test(document.querySelector('.v108-sup').innerText)})")
+    pj.select_option('#v108MapDay', 'd06'); pj.wait_for_function("document.getElementById('v108Full') && document.getElementById('v108Full').dataset.pins", timeout=20000)
+    f2 = pj.evaluate("(()=>{ const A=v108All(); return {pins:+document.getElementById('v108Full').dataset.pins, exp:A.filter(p=>p.geo&&V108_LAYERS.some(([k])=>v108Layers[k]&&v108InLayer(p,k))).length, d06:A.filter(p=>p.geo&&(p.kind==='attr'||p.kind==='spot')&&p.days.some(x=>x.d==='d06')).length}; })()")
+    pj.click('#v108Full .leaflet-marker-icon >> nth=0'); pj.wait_for_timeout(300)
+    pb = pj.evaluate("[...document.querySelectorAll('.leaflet-popup-content [data-v108x=day]')].map(b=>b.dataset.v108d)")
+    ck('MP5 旅行地圖：8 個圖層可切換，圖釘數量正確（含果阿可選景點）；選日期只顯示那天；生活補給用 Google Maps 搜尋地圖附近並列出駐外辦事處；有離線地圖教學',
+       f0['pins'] == f0['exp'] and f0['pins'] >= 40 and f0['opt'] >= 5 and '選取自己的地圖' in f0['txt'] and '沒有座標的地點' in f0['txt'] and f1['layers'] == 8 and 'sacred' in f1['on'] and 'supply' in f1['on']
+       and '醫院' in f1['sup'] and '藥局' in f1['sup'] and f1['tecc'] and f2['pins'] == f2['exp'] and f2['d06'] >= 4, (f0['pins'], f0['exp'], f1, f2))
+    if pb:
+        pj.click('.leaflet-popup-content [data-v108x=day] >> nth=0'); pj.wait_for_timeout(400)
+    back = pj.evaluate("({tab:document.querySelector('.view.active').id, day:activeDay, open:!!(document.getElementById('v108Day')||{}).open})")
+    pj.evaluate("v108Layers.supply=false; v108Layers.sacred=false; v108MapDay=''; v108View=null")
+    ck('MP6 從地圖圖釘打開那天的行程：停在探險頁、日期正確、今日地圖打開（不跳回首頁）', (not pb) or (back['tab'] == 'v-itin' and back['day'] == pb[0] and back['open']), (pb, back))
+    cx, px = newpage(); cx.route('**/vendor/leaflet-*/**', lambda r: r.abort()); cx.route('https://tile.openstreetmap.org/**', lambda r: r.abort())
+    login(px, 'jun@example.com', 'jun-pass'); loaded(px); px.wait_for_timeout(500)
+    px.evaluate("activeDay='d06'; setTab('itin')"); px.wait_for_timeout(300); px.click('#v108Day > summary'); px.wait_for_timeout(1500)
+    ox = px.evaluate("({msg:(document.querySelector('#v108DayMap .v108-off')||{}).textContent||'', list:document.querySelectorAll('#v108Day .v108-st').length, nav:document.querySelectorAll('#v108Day .v108-sa a').length})")
+    sw = open(os.path.join(ROOT, 'dist', 'sw.js'), encoding='utf-8').read(); pub = open(os.path.join(ROOT, 'dist', 'app-public.txt'), encoding='utf-8').read()
+    ck('MP7 地圖程式或底圖載入不了時：地點清單、順序和導航照常可用並說明原因；地圖程式會存在手機；公開程式沒有座標資料',
+       '載入不了' in ox['msg'] and ox['list'] >= 6 and ox['nav'] >= 5 and '/vendor/leaflet-1.9.4/leaflet.js' in sw and '27.175' not in pub and '"taj": [' not in pub and not px._errs and not pj._errs, (ox, px._errs[:2], pj._errs[:2]))
+    cx.close()
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

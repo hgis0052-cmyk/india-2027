@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== self.location.origin) return;
   if (u.pathname === '/sw.js') return;
-  if (u.pathname.startsWith('/photos/') || u.pathname.startsWith('/vendor/jsQR-')) { /* 照片與固定版本的工具程式：存一次就一直用 */
+  if (u.pathname.startsWith('/photos/') || u.pathname.startsWith('/vendor/jsQR-') || u.pathname.startsWith('/vendor/leaflet-')) { /* 照片與固定版本的工具程式：存一次就一直用 */
     e.respondWith(caches.open(C_PHOTO).then(c => c.match(u.pathname).then(m => m || fetch(r).then(res => { if (res.ok) c.put(u.pathname, res.clone()); return res; }))));
     return;
   }

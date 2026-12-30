@@ -33,6 +33,11 @@ if (full) {
   fs.copyFileSync(path.join(ROOT, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(out, 'vendor/supabase.js'));
   // 放大 QR Code 用的 jsQR（Apache-2.0）。檔名帶版本號，存在手機後不會每次更新都重新下載
   fs.copyFileSync(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js'), path.join(out, 'vendor/jsQR-1.4.0.js'));
+  // 站內地圖用的 Leaflet（BSD-2-Clause）。同樣帶版本號，存在手機後離線也能打開地圖畫面（地圖底圖仍需要網路）
+  const LF = path.join(out, 'vendor/leaflet-1.9.4'); fs.mkdirSync(path.join(LF, 'images'), { recursive: true });
+  ['leaflet.js', 'leaflet.css'].forEach(f => fs.copyFileSync(path.join(ROOT, 'node_modules/leaflet/dist', f), path.join(LF, f)));
+  fs.readdirSync(path.join(ROOT, 'node_modules/leaflet/dist/images')).forEach(f => fs.copyFileSync(path.join(ROOT, 'node_modules/leaflet/dist/images', f), path.join(LF, 'images', f)));
+  fs.copyFileSync(path.join(ROOT, 'node_modules/leaflet/LICENSE'), path.join(LF, 'LICENSE'));
   const cfg = { url: process.env.SUPABASE_URL || '', key: process.env.SUPABASE_PUBLISHABLE_KEY || '', env: process.env.VERCEL_ENV || 'local' };
   if (cfg.key && !/^sb_publishable_|^eyJ/.test(cfg.key)) throw new Error('SUPABASE_PUBLISHABLE_KEY 看起來不是可公開金鑰，停止建置');
   if (/sb_secret_|service_role/.test(cfg.key)) throw new Error('不可以把秘密金鑰放進網頁');
@@ -42,7 +47,7 @@ if (full) {
     '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png'];
   const ver = sha(Buffer.concat(CORE.map(f => fs.readFileSync(path.join(out, f))))).slice(0, 12);
   const photos = fs.existsSync(path.join(out, 'photos')) ? fs.readdirSync(path.join(out, 'photos')).filter(f => /\.(webp|jpe?g|png)$/i.test(f)).map(f => '/photos/' + f) : [];
-  photos.push('/vendor/jsQR-1.4.0.js');
+  photos.push('/vendor/jsQR-1.4.0.js', '/vendor/leaflet-1.9.4/leaflet.js', '/vendor/leaflet-1.9.4/leaflet.css');
   fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(path.join(ROOT, 'src/boot/sw.js'), 'utf8')
     .replace("'__VERSION__'", JSON.stringify(ver)).replace('__CORE__', JSON.stringify(CORE)).replace('__PHOTOS__', JSON.stringify(photos)));
   const found = scanDir(out, { allowPlaceholders: true });
