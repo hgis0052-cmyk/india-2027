@@ -80,8 +80,8 @@ function v105Bars(obj, total, order, extra) {
 function v105StatsHtml(prefix) {
   const S = v105Stats(v105Who), N = v105Nights();
   const tab = (k, l) => '<button type="button" class="' + (v105Who === k ? 'on' : '') + '" data-v105who="' + k + '" aria-pressed="' + (v105Who === k) + '">' + l + '</button>';
-  return '<div class="v105-who" role="group" aria-label="統計對象">' + tab("all", "全部花費") + tab("jun", "均大負擔") + tab("zi", "姿大負擔") + '</div>'
-    + (v105Who !== "all" && S.skippedN ? '<p class="v105-note">有 ' + S.skippedN + ' 筆（' + v80Ntd(S.skipped) + '）付款人或分攤還沒設定，沒有算進個人負擔。</p>' : '')
+  return '<div class="v105-who" role="group" aria-label="統計對象">' + tab("all", "全部花費") + tab("jun", "均大的部分") + tab("zi", "姿大的部分") + '</div>'
+    + (v105Who !== "all" && S.skippedN ? '<p class="v105-note">有 ' + S.skippedN + ' 筆（' + v80Ntd(S.skipped) + '）還沒選誰付或算誰的，沒有算進個人部分。</p>' : '')
     + '<div class="v105-grid"><div class="card"><h3>各類別</h3>' + v105Bars(S.cat, S.total) + '</div>'
     + '<div class="card"><h3>各城市</h3>' + v105Bars(S.city, S.total, V105_ORDER, (k, v) => N[k] ? '・住 ' + N[k] + ' 晚，平均每晚 ' + v80Ntd(v / N[k]) : '') + '<p class="v105-note">城市依行程順序；「阿格拉 Agra」和「阿格拉」算同一個城市。平均每晚是這個城市的花費除以住宿晚數，只是參考。</p></div></div>';
 }
@@ -105,11 +105,11 @@ function v105Issues() {
   const X = (STATE.expenses || []).filter(x => x && x.kind !== "atm" && x.kind !== "exchange");
   const I = [], seedId = "seed-flight-eva-2027", Y = X.filter(x => x.id !== seedId);
   const add = (key, title, L, why, act) => { if (L.length) I.push({ key, title, L, why, act }); };
-  add("payer", "付款人待確認", Y.filter(x => x.paid && !V80_PAYERS.includes(x.payer)), "已算進總支出，但不知道誰付的，所以不算進雙人分帳。", "edit");
-  add("owner", "分攤方式還沒設定", Y.filter(x => x.paid && V80_PAYERS.includes(x.payer) && (x.owner === "pending" || !x.owner)), "已算進總支出，但還沒決定是各半或個人，所以不算進雙人分帳。", "own");
+  add("payer", "還沒選「誰付的錢」", Y.filter(x => x.paid && !V80_PAYERS.includes(x.payer)), "總支出有算，但不知道誰付的，所以先不算進誰要給誰。", "edit");
+  add("owner", "還沒選「算誰的」", Y.filter(x => x.paid && V80_PAYERS.includes(x.payer) && (x.owner === "pending" || !x.owner)), "總支出有算，但還沒選兩人平分、均大的或姿大的，所以先不算進誰要給誰。可以一筆一筆選，或到記帳頁按「全部設成兩人平分」。", "own");
   add("unpaid", "標示「未付款」的紀錄", X.filter(x => !x.paid), "不算進任何金額。如果其實已經付了，請編輯並勾選已付款。", "edit");
   add("rate", "外幣沒有換算金額", X.filter(x => x.paid && x.cur !== "TWD" && Number(x.amount) > 0 && !(Number(x.twd) > 0) && !(Number(x.cardTwd) > 0)), "沒有新台幣金額，總支出會少算。請編輯並填入當時匯率或信用卡結算金額。", "edit");
-  const seed = X.find(x => x.id === seedId); if (seed && (seed.owner === "pending" || !seed.owner)) I.push({ key: "eva", title: "長榮來回機票：單人或雙人總價待確認", L: [seed], why: "目前只算一次、沒有乘以二。確認後請編輯這筆的付款人與分攤。", act: "edit" });
+  const seed = X.find(x => x.id === seedId); if (seed && (seed.owner === "pending" || !seed.owner)) I.push({ key: "eva", title: "長榮來回機票：單人或雙人總價待確認", L: [seed], why: "目前只算一次、沒有乘以二。確認後請編輯這筆，選「誰付的錢」和「算誰的」。", act: "edit" });
   if (typeof v104Pays === "function") { const U = (DATA.hotels || []).map(h => [h, v104Pays(h.id)]).filter(([h, p]) => p.unpaid > 0); if (U.length) I.push({ key: "stay", title: "住宿訂單還有未付金額", L: [], stays: U, why: "訂單金額不算花費；實際付了以後，請記一筆住宿付款。", act: "stay" }); }
   return I;
 }
@@ -124,31 +124,31 @@ function v105Sig() { const T = v80ExpTotals(); return Math.round(T.total) + "|" 
 function v105Text() {
   const s = v105Settle(), T = s.T, S = v105Stats("all");
   const top = Object.entries(S.cat).sort((a, b) => b[1].v - a[1].v).slice(0, 5).map(([k, o]) => k + " " + v80Ntd(o.v)).join("、");
-  return ["均大♾️姿大 INDIA 2027 旅費結算", "旅程總支出：" + v80Ntd(T.total) + "（" + T.n + " 筆）", "均大已付 " + v80Ntd(T.jun) + "，應負擔 " + v80Ntd(T.bJun), "姿大已付 " + v80Ntd(T.zi) + "，應負擔 " + v80Ntd(T.bZi),
-    "共同資金支付 " + v80Ntd(T.fund) + "（視為兩人各出一半）", "結算：" + s.text, T.pend ? "另有 " + v80Ntd(T.pend) + " 付款人或分攤待確認，沒有算進結算。" : "", "主要花費：" + top, "（金額以每筆紀錄當時的換算或信用卡結算為準）"].filter(Boolean).join("\n");
+  return ["均大♾️姿大 INDIA 2027 旅費結算", "旅程總支出：" + v80Ntd(T.total) + "（" + T.n + " 筆）", "均大付了 " + v80Ntd(T.jun + T.fund / 2) + "，該出 " + v80Ntd(T.bJun), "姿大付了 " + v80Ntd(T.zi + T.fund / 2) + "，該出 " + v80Ntd(T.bZi),
+    T.fund ? "共同資金付的 " + v80Ntd(T.fund) + " 算兩人各出一半，已加在「付了」裡" : "", "結算：" + s.text, T.pend ? "另有 " + v80Ntd(T.pend) + " 還沒選誰付或算誰的，沒有算進結算。" : "", "主要花費：" + top, "（金額以每筆紀錄當時的換算或信用卡結算為準）"].filter(Boolean).join("\n");
 }
 function v105Page() {
   const s = v105Settle(), T = s.T, I = v105Issues(), done = v105Done(), changed = done && done.sig !== v105Sig();
   const atm = (STATE.expenses || []).filter(x => x && x.kind === "atm"), exc = (STATE.expenses || []).filter(x => x && x.kind === "exchange");
   const sumCur = L => { const o = {}; L.forEach(x => { o[x.cur || "?"] = (o[x.cur || "?"] || 0) + (Number(x.amount) || 0); }); return Object.entries(o).map(([c, v]) => c + " " + Math.round(v).toLocaleString()).join("、") || "—"; };
   const person = who => { const S = v105Stats(who); return Object.entries(S.cat).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => '<li><span>' + esc(k) + '</span><b>' + v80Ntd(o.v) + '</b></li>').join("") || '<li><span>還沒有紀錄</span></li>'; };
-  const rec = x => '<div class="v105-rec"><div><b>' + esc(x.name || "未命名") + '</b><small>' + esc((x.date || "").slice(5).replace("-", "/")) + '・' + esc(x.payer || "付款人未填") + '・' + esc(v104FmtSafe(x)) + '</small></div><button class="ghost" data-v105edit="' + esc(x.id) + '">編輯</button></div>';
+  const rec = x => '<div class="v105-rec"><div><b>' + esc(x.name || "未命名") + '</b><small>' + esc((x.date || "").slice(5).replace("-", "/")) + '・' + esc(x.payer || "誰付的未選") + '・' + esc(v104FmtSafe(x)) + '</small></div><button class="ghost" data-v105edit="' + esc(x.id) + '">編輯</button></div>';
   let h = '<h2>最終結算</h2><p class="muted" style="font-size:13px">金額以每筆紀錄當時存下的換算或信用卡實際結算為準，更新匯率不會改變。ATM 提款與換匯不算花費。</p>';
   h += '<section class="card v105-res"><span class="k">結算結果</span><p class="big">' + esc(s.text) + '</p>'
-    + '<div class="v105-two"><div><span>均大</span><p>已付 <b>' + v80Ntd(T.jun) + '</b></p><p>應負擔 <b>' + v80Ntd(T.bJun) + '</b></p></div><div><span>姿大</span><p>已付 <b>' + v80Ntd(T.zi) + '</b></p><p>應負擔 <b>' + v80Ntd(T.bZi) + '</b></p></div></div>'
-    + '<p class="v105-note">共同資金支付 ' + v80Ntd(T.fund) + '，視為兩人各出一半。旅程總支出 ' + v80Ntd(T.total) + '（' + T.n + ' 筆）' + (T.pend ? '；其中 ' + v80Ntd(T.pend) + ' 付款人或分攤待確認，沒有算進結算。' : '。') + '</p>'
+    + '<div class="v105-two"><div><span>均大</span><p>付了 <b>' + v80Ntd(T.jun + T.fund / 2) + '</b></p><p>該出 <b>' + v80Ntd(T.bJun) + '</b></p></div><div><span>姿大</span><p>付了 <b>' + v80Ntd(T.zi + T.fund / 2) + '</b></p><p>該出 <b>' + v80Ntd(T.bZi) + '</b></p></div></div>'
+    + '<p class="v105-note">付了比該出多的人，另一個人要把差額給他。' + (T.fund ? '共同資金付的 ' + v80Ntd(T.fund) + ' 算兩人各出一半，已加在「付了」裡。' : '') + '旅程總支出 ' + v80Ntd(T.total) + '（' + T.n + ' 筆）' + (T.pend ? '；其中 ' + v80Ntd(T.pend) + ' 還沒選誰付或算誰的，沒有算進結算。' : '。') + '</p>'
     + (done ? '<p class="v105-done' + (changed ? ' warn' : '') + '">' + (changed ? '標記結算之後，紀錄又有變動，請重新確認。' : '已在 ' + esc(done.at.slice(0, 10).replace(/-/g, "/")) + ' 標記結算完成：' + esc(done.text)) + '</p>' : '') + '</section>';
   h += '<section class="card"><h3>結算前要確認（' + (I.length ? I.reduce((a, x) => a + (x.L.length || x.stays.length), 0) + ' 項' : '沒有') + '）</h3>'
     + (I.length ? I.map(x => '<details class="v105-iss"' + (x.key === "owner" || x.key === "payer" ? ' open' : '') + '><summary><b>' + esc(x.title) + '</b><span>' + (x.L.length || x.stays.length) + '</span></summary><p class="v105-note">' + esc(x.why) + '</p>'
       + (x.act === "stay" ? x.stays.map(([ho, p]) => '<div class="v105-rec"><div><b>' + esc(ho.zh) + '</b><small>未付 ' + (p.approx ? '約 ' : '') + esc(v104Fmt(p.unpaid, p.unpaidCur)) + '</small></div><button class="ghost" data-v104pay="' + ho.id + '">記一筆付款</button></div>').join("")
-        : x.act === "own" ? '<p><button class="ghost" data-go="sub" data-sub="expenses">到雙人分帳一鍵設定</button></p>' + x.L.slice(0, 8).map(rec).join("") : x.L.slice(0, 12).map(rec).join("") + (x.L.length > 12 ? '<p class="v105-note">還有 ' + (x.L.length - 12) + ' 筆，請在記帳頁「全部紀錄」查看。</p>' : ''))
-      + '</details>').join("") : '<p class="v105-ok">所有紀錄都有付款人與分攤，可以結算。</p>') + '</section>';
+        : x.act === "own" ? '<p><button class="ghost" data-go="sub" data-sub="expenses">到記帳頁一次選好</button></p>' + x.L.slice(0, 8).map(rec).join("") : x.L.slice(0, 12).map(rec).join("") + (x.L.length > 12 ? '<p class="v105-note">還有 ' + (x.L.length - 12) + ' 筆，請在記帳頁「全部紀錄」查看。</p>' : ''))
+      + '</details>').join("") : '<p class="v105-ok">每一筆都選好誰付、算誰的，可以結算。</p>') + '</section>';
   h += '<section class="v105-sec"><h3>分類與城市</h3>' + v105StatsHtml() + '</section>';
-  h += '<section class="card"><h3>個人負擔明細</h3><div class="grid cols2"><div><h4>均大</h4><ul class="v105-pl">' + person("jun") + '</ul></div><div><h4>姿大</h4><ul class="v105-pl">' + person("zi") + '</ul></div></div><p class="v105-note">只算付款人與分攤都設定好的紀錄。</p></section>';
+  h += '<section class="card"><h3>兩人各自的部分</h3><div class="grid cols2"><div><h4>均大</h4><ul class="v105-pl">' + person("jun") + '</ul></div><div><h4>姿大</h4><ul class="v105-pl">' + person("zi") + '</ul></div></div><p class="v105-note">只算「誰付的」和「算誰的」都選好的紀錄；兩人平分的各算一半。</p></section>';
   h += '<section class="card"><h3>不算花費的紀錄</h3><div class="v80-kv"><b>ATM 提款</b><span>' + atm.length + ' 筆・' + esc(sumCur(atm)) + '</span><b>換匯</b><span>' + exc.length + ' 筆・' + esc(sumCur(exc)) + '</span></div><p class="v105-note">提款與換匯只是把錢換成現金，用現金買東西時再記一筆，才不會重複計算。</p></section>';
   h += '<section class="card"><h3>匯出與完成</h3><div class="row"><button id="expCsv">下載 CSV（Excel 可開）</button><button class="ghost" data-v105copy="1">複製結算文字</button></div><details class="v105-txt"><summary>查看結算文字（可長按複製）</summary><textarea readonly rows="9">' + esc(v105Text()) + '</textarea></details>'
     + (done && !changed ? '<div class="row"><button class="ghost" data-v105undo="1">取消結算完成標記</button></div>'
-      : '<div class="row"><button class="' + (v105Confirm ? 'danger' : 'primary') + '" data-v105done="1">' + (v105Confirm ? '確定標記結算完成（再按一次）' : '標記結算完成') + '</button></div>' + (I.some(x => x.key === "owner" || x.key === "payer") ? '<p class="v105-note">還有付款人或分攤沒設定的紀錄；可以先標記，但結果不包含那些金額。</p>' : ''))
+      : '<div class="row"><button class="' + (v105Confirm ? 'danger' : 'primary') + '" data-v105done="1">' + (v105Confirm ? '確定標記結算完成（再按一次）' : '標記結算完成') + '</button></div>' + (I.some(x => x.key === "owner" || x.key === "payer") ? '<p class="v105-note">還有沒選誰付或算誰的紀錄；可以先標記，但結果不包含那些金額。</p>' : ''))
     + '<p class="v105-note">標記只是記下這次結算的金額與日期，不會鎖住或刪除任何紀錄。</p></section>';
   return '<div class="v105">' + h + '</div>';
 }

@@ -24,14 +24,13 @@ v80ExpForm=function(){
   const date=e?e.date:v80ExpDate(); const o=v80DayOf(date); const autoCity=(o.d?o.d.city.split(/[→]/).pop().trim():(o.fd&&o.fd.goa_candidate?"果阿":"")); const city=e?e.city:(rf?rf.city:autoCity);
   const kind=e?e.kind:(rf?"refund":"spend"); const cur=e?e.cur:(rf?rf.cur:"INR"); const rate=e?e.rate:(cur==="TWD"?1:(STATE.rates[cur]||""));
   const cat=e?v80Cat(e):(rf?v80Cat(rf):"餐飲"); const payer=e?e.payer:(rf?rf.payer:"共同資金");
-  /* 新紀錄預設「分攤未設定」：不自動判定雙人結算 */
-  const owner=e?e.owner:(rf?rf.owner:"pending");
+  /* V10.6 新紀錄預設「兩人平分」，選項就在「誰付的錢」下面，看得到、一按就能改 */
+  const owner=e?(e.owner||"pending"):(rf?(rf.owner||"pending"):"shared");
   const now=p0Now(); const time=e?e.time:now.hm;
   const seg=(name,opts,v,lab)=>'<div class="v81e-seg" role="radiogroup" aria-label="'+lab+'">'+opts.map(([k,l,al])=>'<label><input type="radio" name="'+name+'" value="'+esc(k)+'"'+(String(v)===String(k)?' checked':'')+(al?' aria-label="'+esc(al)+'"':'')+'><span>'+esc(l)+'</span></label>').join("")+'</div>';
   const chip=(k)=>'<label class="v81e-chip"><input type="radio" name="cat" value="'+esc(k)+'"'+(cat===k?' checked':'')+'><span>'+esc(k)+'</span></label>';
   const rest=V80_CATS.filter(c=>!V81E_MAINCAT.includes(c)).concat(V80_CATS.includes(cat)?[]:[cat]);
   const payers=V80_PAYERS.concat(!V80_PAYERS.includes(payer)?[payer]:[]);
-  const ownerOpts=[["pending","未設定（不計入雙人結算）"]].concat(V80_OWNERS);
   const sel=(n,opts,v)=>'<select name="'+n+'">'+opts.map(op=>{ const [k,l]=Array.isArray(op)?op:[op,op]; return '<option value="'+esc(k)+'"'+(String(v)===String(k)?' selected':'')+'>'+esc(l)+'</option>'; }).join("")+'</select>';
   const ctx=(e?'':'自動帶入：')+esc(date.slice(5).replace("-","/"))+(city?'・'+esc(city):'')+(time?'・'+esc(time):'');
   const kn={atm:"ATM 提款不算花費，只記錄領了多少現金。",exchange:"換匯不算花費，只記錄換了多少錢。",refund:"退款會從原本的花費中扣回。"}[kind]||"";
@@ -44,12 +43,13 @@ v80ExpForm=function(){
    +'<label class="v81e-lb" for="v81eName">名稱</label><input id="v81eName" name="name" maxlength="80" value="'+esc(e?e.name:(rf?"退款："+rf.name:""))+'" placeholder="買了什麼？例如：午餐、嘟嘟車、Amber Fort 門票" autocomplete="off">'
    +'<span class="v81e-lb">分類</span><div class="v81e-chips" role="radiogroup" aria-label="分類">'+V81E_MAINCAT.map(chip).join("")+'</div>'
    +'<details class="v81e-morecat"'+(rest.includes(cat)?' open':'')+'><summary>更多分類（機票、火車、簽證、保險…）</summary><div class="v81e-chips" role="radiogroup" aria-label="更多分類">'+rest.map(chip).join("")+'</div></details>'
-   +'<span class="v81e-lb">誰付的錢</span>'+seg("payer",payers.map(p=>[p,p]),payer,"付款人")
+   +'<span class="v81e-lb">誰付的錢</span>'+seg("payer",payers.map(p=>[p,p]),payer,"誰付的錢")
+   +'<div id="v106Own"'+(kind==="atm"||kind==="exchange"?' hidden':'')+'><span class="v81e-lb">這筆算誰的</span>'+seg("owner",[["shared","兩人平分"],["jun","均大的"],["zi","姿大的"]],owner,"這筆算誰的")
+   +'<p class="v106-who" id="v106Who" aria-live="polite">'+esc(v106WhoText(e?Math.abs(v80Val(e)):0,payer,owner,e?e.ratioJun:50))+'</p></div>'
    +'<button class="primary v81e-go" type="submit">'+(e?'儲存修改':'記一筆')+'</button>'+(e||rf?'<button type="button" class="v81e-go" data-v80exp="cancel|1" style="margin-top:8px">取消</button>':'')
    +'<p class="muted" id="v80ExpHint" aria-live="polite"></p>'
-   +'<details class="v81e-adv"'+(e||rf?' open':'')+'><summary>更多欄位：分攤方式、日期時間、城市、匯率、信用卡結算、收據、備註</summary>'
-   +'<div class="grid cols2"><div><label>分攤方式</label>'+sel("owner",ownerOpts.filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i),owner)+'</div><div><label>均大分攤比例（%，選「自訂」時使用）</label><input name="ratioJun" type="number" min="0" max="100" step="1" value="'+esc(e?e.ratioJun:50)+'"></div></div>'
-   +'<p class="muted" style="font-size:12px;margin:4px 0 8px">分攤未設定的紀錄會計入總支出，但不會自動算進兩人誰該付誰，之後可以在「雙人分帳」一鍵設定。</p>'
+   +'<details class="v81e-adv"'+(e||rf?' open':'')+'><summary>更多欄位：日期時間、城市、其他分帳比例、匯率、信用卡結算、收據、備註</summary>'
+   +'<div class="v106-cus"><label><input type="radio" name="owner" value="custom"'+(owner==="custom"?' checked':'')+'> 不是平分，用其他比例</label><span>均大出 <input name="ratioJun" type="number" inputmode="numeric" min="0" max="100" step="1" value="'+esc(e&&e.owner==="custom"?e.ratioJun:50)+'" aria-label="均大出幾 %"> %，其餘姿大出</span></div>'
    +'<div class="grid cols3"><div><label>日期</label><input type="date" name="date" value="'+esc(date)+'"></div><div><label>時間（印度）</label><input type="time" name="time" value="'+esc(time)+'"></div><div><label>城市</label><input name="city" value="'+esc(city)+'"></div></div>'
    +'<div class="grid cols3"><div><label>交易匯率（1 單位＝新台幣）</label><input name="rate" type="number" step="0.0001" min="0" value="'+esc(rate)+'"></div><div><label>信用卡實際結算（新台幣，選填）</label><input name="cardTwd" type="number" step="1" min="0" value="'+esc(e?e.cardTwd:"")+'" placeholder="帳單出來後填"></div><div><label>付款方式</label>'+sel("method",V80_METHODS.concat(e&&e.method&&!V80_METHODS.includes(e.method)?[e.method]:[]),e?e.method:"現金")+'</div></div>'
    +'<div><label>收據照片或 PDF（選填，存在這台裝置）</label><input name="receiptFile" type="file" accept="image/*,application/pdf"></div>'
@@ -63,15 +63,15 @@ v80ExpForm=function(){
     if(card&&h2){ h2.after(card); }
     const st=[...R.children].filter(x=>x.classList&&x.classList.contains("card")).find(x=>{ const z=x.querySelector(":scope > h3"); return z&&z.textContent.trim()==="雙人分帳"; });
     const L=(STATE.expenses||[]).filter(x=>x&&x.paid&&(x.kind==="spend"||x.kind==="refund")&&V80_PAYERS.includes(x.payer)&&(x.owner==="pending"||!x.owner));
-    if(st&&L.length){ st.insertAdjacentHTML("beforeend",'<div class="v81e-own" id="v81eOwn"><strong style="font-size:14px">還沒設定分攤的紀錄（'+L.length+'）</strong><p class="muted" style="font-size:12px;margin:2px 0 4px">按一下就設定；設定前不會計入兩人誰該付誰。</p>'
-      +L.slice(0,12).map(x=>'<div class="it"><span class="nm">'+esc(x.name||"")+'<br><span class="muted" style="font-size:12px">'+esc((x.date||"").slice(5).replace("-","/"))+'・'+esc(x.payer)+' 付・'+v80Ntd(Math.abs(v80Val(x)))+'</span></span><button data-v81own="'+esc(x.id)+'|shared">各半</button><button data-v81own="'+esc(x.id)+'|jun">均大個人</button><button data-v81own="'+esc(x.id)+'|zi">姿大個人</button></div>').join("")
+    if(st&&L.length){ st.insertAdjacentHTML("beforeend",'<div class="v81e-own" id="v81eOwn"><strong style="font-size:14px">還沒選「算誰的」（'+L.length+' 筆）</strong><p class="muted" style="font-size:12px;margin:2px 0 4px">按一下就選好；選好以前不算進誰要給誰。</p>'+(L.length>1?'<p><button class="'+(v106AllAsk?'danger':'primary')+'" data-v106all="1" style="width:100%">'+(v106AllAsk?'確定把這 '+L.length+' 筆都設成兩人平分（再按一次）':'全部設成兩人平分')+'</button></p>':'')
+      +L.slice(0,12).map(x=>'<div class="it"><span class="nm">'+esc(x.name||"")+'<br><span class="muted" style="font-size:12px">'+esc((x.date||"").slice(5).replace("-","/"))+'・'+esc(x.payer)+' 付・'+v80Ntd(Math.abs(v80Val(x)))+'</span></span><button data-v81own="'+esc(x.id)+'|shared">兩人平分</button><button data-v81own="'+esc(x.id)+'|jun">均大的</button><button data-v81own="'+esc(x.id)+'|zi">姿大的</button></div>').join("")
       +(L.length>12?'<p class="muted" style="font-size:12px">還有 '+(L.length-12)+' 筆，請在「全部紀錄」逐筆編輯。</p>':'')+'</div>'); }
     const d=document.createElement("div"); d.appendChild(R.cloneNode(true)); return d.innerHTML; }catch(e){ return h; } }; })();
 
 document.addEventListener("click",function(ev){ const b=ev.target.closest&&ev.target.closest("[data-v81own]"); if(!b) return; ev.preventDefault();
   safe(()=>{ const [id,o]=b.dataset.v81own.split("|"); const x=(STATE.expenses||[]).find(y=>y.id===id); if(!x||!["shared","jun","zi"].includes(o)) return;
     const prev={owner:x.owner,ratioJun:x.ratioJun,shared:x.shared}; x.owner=o; x.ratioJun=o==="jun"?100:(o==="zi"?0:50); x.shared=o==="shared"; x.updatedAt=new Date().toISOString();
-    if(saveState("已設定分攤")===false){ Object.assign(x,prev); }
+    if(saveState("已選好")===false){ Object.assign(x,prev); }
     rerenderCurrent(); },"設定分攤"); });
 document.addEventListener("change",function(ev){ const t=ev.target; if(!t||!t.form||t.form.getAttribute("id")!=="v80ExpForm"||t.name!=="kind") return; const n=document.getElementById("v81eKindNote"); if(!n) return;
   const kn={atm:"ATM 提款不算花費，只記錄領了多少現金。",exchange:"換匯不算花費，只記錄換了多少錢。",refund:"退款會從原本的花費中扣回。"}[t.value]||""; n.textContent=kn; if(kn) n.removeAttribute("hidden"); else n.setAttribute("hidden",""); });

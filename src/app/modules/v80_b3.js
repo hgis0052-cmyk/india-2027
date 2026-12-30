@@ -3,7 +3,7 @@ const V80_CATS=["國際機票","國內機票","火車","住宿","交通","導遊
 const V80_CAT_MAP={"飯店":"住宿","包車":"交通","嘟嘟車":"交通","景點門票":"門票","遊船":"交通","網路":"其他"};
 const V80_KIND=[["spend","支出"],["refund","退款"],["atm","ATM 提款"],["exchange","換匯"]];
 const V80_PAYERS=["均大","姿大","共同資金"];
-const V80_OWNERS=[["shared","共同消費（各半）"],["jun","均大個人"],["zi","姿大個人"],["custom","自訂分攤比例"]];
+const V80_OWNERS=[["shared","兩人平分"],["jun","均大的"],["zi","姿大的"],["custom","其他比例"]];
 const V80_METHODS=["現金","信用卡","金融卡","UPI／行動支付","其他"];
 document.head.insertAdjacentHTML("beforeend",'<style id="v80css3">'
 +'.v80-chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.v80-chips button{min-height:36px;font-size:14px;padding:4px 12px}'
@@ -98,9 +98,9 @@ function v80ExpForm(){
    +'<div class="row" style="margin-top:8px"><button class="primary" type="submit">'+(e?'儲存修改':'記一筆')+'</button>'+(e||rf?'<button type="button" data-v80exp="cancel|1">取消</button>':'')+'</div><p class="muted" id="v80ExpHint" aria-live="polite"></p></form></div>'; }
 function v80CalcText(amount,cur,rate){ const a=Number(amount)||0, r=cur==="TWD"?1:(Number(rate)||0); return a?('換算約 '+v80Ntd(a*r)+'（交易匯率 '+(cur==="TWD"?"1":r)+'；儲存後不會因之後更新匯率而改變）'):'輸入金額後會依交易匯率換算新台幣。'; }
 function v80ExpRow(x){
-  const kl=(V80_KIND.find(k=>k[0]===x.kind)||["",""])[1]; const ol=(V80_OWNERS.find(o=>o[0]===x.owner)||[0,x.owner==="pending"?"歸屬待確認":""])[1];
+  const kl=(V80_KIND.find(k=>k[0]===x.kind)||["",""])[1]; const ol=(V80_OWNERS.find(o=>o[0]===x.owner)||[0,x.owner==="pending"||!x.owner?"還沒選算誰的":""])[1];
   const pend=!V80_PAYERS.includes(x.payer)||x.owner==="pending"; const v=x.kind==="atm"||x.kind==="exchange"?(Number(x.twd)||0):v80Val(x);
-  return '<div class="v80-exp"><div style="min-width:0"><strong>'+esc(x.name||kl)+'</strong>'+(x.kind!=="spend"?' <span class="tag">'+kl+'</span>':'')+(!x.paid?' <span class="pending">未付款，不計入</span>':'')+(pend&&x.kind==="spend"?' <span class="pending">付款人或歸屬待確認</span>':'')
+  return '<div class="v80-exp"><div style="min-width:0"><strong>'+esc(x.name||kl)+'</strong>'+(x.kind!=="spend"?' <span class="tag">'+kl+'</span>':'')+(!x.paid?' <span class="pending">未付款，不計入</span>':'')+(pend&&x.kind==="spend"?' <span class="pending">還沒選誰付或算誰的</span>':'')
    +'<br><span class="muted" style="font-size:12px">'+esc((x.date||"").slice(5).replace("-","/"))+(x.time?' '+esc(x.time):'')+'・'+esc(v80Cat(x))+'・'+esc(x.city||"")+'・'+esc(x.payer||"")+' 付'+(ol?'・'+esc(ol)+(x.owner==="custom"?'（均大 '+esc(x.ratioJun)+'%）':''):'')+'・'+esc(x.method||"")+'</span>'+(x.note?'<br><span class="muted" style="font-size:12px">'+esc(x.note)+'</span>':'')
    +'<div class="row" style="margin-top:4px"><button class="ghost" data-v80exp="edit|'+esc(x.id)+'">編輯</button>'+(x.kind==="spend"?'<button class="ghost" data-v80exp="refund|'+esc(x.id)+'">退款</button>':'')+(x.receiptDoc?'<button class="ghost" data-v80doc="view|'+esc(x.receiptDoc)+'">收據</button>':'')+'<button class="ghost" data-v80exp="del|'+esc(x.id)+'" style="color:#9a2d1b">刪除</button></div></div>'
    +'<div class="amt">'+esc(x.cur)+' '+Number(x.amount||0).toLocaleString()+'<br><span class="muted" style="font-weight:400;font-size:13px">'+v80Ntd(v)+(Number(x.cardTwd)>0?'（卡帳）':'')+'</span></div></div>'; }
@@ -125,12 +125,14 @@ function v80ExpPage(){
   const rcp=docsCache.filter(d=>d.cat==="收據");
   return '<h2>花費與記帳</h2><p class="muted" style="font-size:13px">只記錄實際花費，不做預算。ATM 提款與換匯另外列出，不算進花費，避免重複記帳。</p>'
    +'<div class="v80-sum4"><div class="card"><span class="muted">'+esc(today.slice(5).replace("-","/"))+' 支出</span><strong>'+v80Ntd(D.total)+'</strong><span class="muted" style="font-size:12px">'+D.n+' 筆</span></div><div class="card"><span class="muted">旅程總支出</span><strong>'+v80Ntd(T.total)+'</strong><span class="muted" style="font-size:12px">'+T.n+' 筆</span></div>'
-   +'<div class="card"><span class="muted">均大實際負擔</span><strong>'+v80Ntd(T.bJun)+'</strong><span class="muted" style="font-size:12px">已付款 '+v80Ntd(T.jun)+'</span></div><div class="card"><span class="muted">姿大實際負擔</span><strong>'+v80Ntd(T.bZi)+'</strong><span class="muted" style="font-size:12px">已付款 '+v80Ntd(T.zi)+'</span></div></div>'
+   +'<div class="card"><span class="muted">均大該出</span><strong>'+v80Ntd(T.bJun)+'</strong><span class="muted" style="font-size:12px">付了 '+v80Ntd(T.jun+T.fund/2)+'</span></div><div class="card"><span class="muted">姿大該出</span><strong>'+v80Ntd(T.bZi)+'</strong><span class="muted" style="font-size:12px">付了 '+v80Ntd(T.zi+T.fund/2)+'</span></div></div>'
    +v80ExpForm()
-   +'<div class="card"><h3>雙人分帳</h3><div class="v80-kv"><b>均大已付款</b><span>'+v80Ntd(T.jun)+'</span><b>姿大已付款</b><span>'+v80Ntd(T.zi)+'</span><b>共同資金支付</b><span>'+v80Ntd(T.fund)+'（視為兩人各出一半）</span><b>共同消費</b><span>'+v80Ntd(T.shared)+'</span><b>均大應負擔</b><span>'+v80Ntd(T.bJun)+'</span><b>姿大應負擔</b><span>'+v80Ntd(T.bZi)+'</span></div><p style="font-size:17px;margin:8px 0"><strong>'+esc(settle)+'</strong></p>'
-   +(T.pend?'<p class="pending">有 '+v80Ntd(T.pend)+' 的紀錄付款人或歸屬待確認，已計入總支出，但不計入分帳。</p>':'')
-   +(seed?'<p class="muted" style="font-size:13px">長榮來回機票 NT$@@TOKEN:t2@@：尚未確認是單人或雙人總價，只計入一次、沒有乘以二；確認後請編輯這筆的付款人與歸屬。</p>':'')
-   +'<p class="muted" style="font-size:12px">已確認的結算以每筆紀錄當時的換算金額（或信用卡實際結算）計算；之後更新參考匯率不會改變結算。旅行結束時，以這裡的金額做最終結算即可。</p></div>'
+   +'<div class="card v106-split"><h3>雙人分帳</h3><p class="v106-big">'+esc(settle)+'</p>'
+   +'<div class="v106-two"><div><span>均大</span><p>付了 <b>'+v80Ntd(T.jun+T.fund/2)+'</b></p><p>該出 <b>'+v80Ntd(T.bJun)+'</b></p></div><div><span>姿大</span><p>付了 <b>'+v80Ntd(T.zi+T.fund/2)+'</b></p><p>該出 <b>'+v80Ntd(T.bZi)+'</b></p></div></div>'
+   +'<p class="v106-s">付了比該出多的人，另一個人要把差額給他。'+(T.fund?'共同資金付的 '+v80Ntd(T.fund)+' 算兩人各出一半，已經加在「付了」裡。':'')+'</p>'
+   +(T.pend?'<p class="pending">有 '+v80Ntd(T.pend)+' 還沒選「誰付的」或「算誰的」，先不算進分帳（總支出有算）。</p>':'')
+   +(seed?'<p class="muted" style="font-size:13px">長榮來回機票 NT$@@TOKEN:t2@@：尚未確認是單人或雙人總價，只計入一次、沒有乘以二；確認後請編輯這筆，選「誰付的」和「算誰的」。</p>':'')
+   +'</div>'
    +'<div class="grid cols2"><div class="card"><h3>各類別</h3><table>'+tbl(T.byCat)+'</table></div><div class="card"><h3>各城市</h3><table>'+tbl(T.byCity)+'</table></div></div>'
    +'<div class="card"><h3>全部紀錄</h3><input id="v80ExpQ" type="search" placeholder="搜尋名稱、城市、分類、付款人或備註" value="'+esc(v80ExpQ)+'" aria-label="搜尋花費"><div class="v80-chips"><button class="'+(v80ExpKindF?"":"primary")+'" data-v80expf="">全部</button>'+V80_KIND.map(([k,l])=>'<button class="'+(v80ExpKindF===k?"primary":"")+'" data-v80expf="'+k+'">'+l+'</button>').join("")+'</div><div id="v80ExpList" aria-live="polite">'+v80ExpListHtml()+'</div>'
    +'<div class="row" style="margin-top:10px"><button id="expCsv">下載 CSV（可用 Excel 開啟）</button><button id="expJsonBtn">匯出 JSON（花費）</button></div></div>'
@@ -140,7 +142,7 @@ function v80ExpPage(){
 }
 renderBudget=function(){ return safe(()=>v80ExpPage(),"花費"); };
 exportExpensesCsv=function(){
-  const head=["日期","時間","城市","名稱","類型","分類","幣別","原始金額","交易匯率","換算台幣","信用卡實際結算","計入金額","付款方式","付款人","消費歸屬","均大比例%","已付款","備註"];
+  const head=["日期","時間","城市","名稱","類型","分類","幣別","原始金額","交易匯率","換算台幣","信用卡實際結算","計入金額","付款方式","誰付的錢","算誰的","均大出%","已付款","備註"];
   const kl=k=>(V80_KIND.find(x=>x[0]===k)||[k,k])[1], cl=x=>v80Cat(x), ol=o=>(V80_OWNERS.find(x=>x[0]===o)||[o,o==="pending"?"待確認":o])[1];
   const rows=(STATE.expenses||[]).map(x=>[x.date,x.time,x.city,x.name,kl(x.kind),cl(x),x.cur,x.amount,x.rate,Math.round(Number(x.twd)||0),x.cardTwd,(x.kind==="atm"||x.kind==="exchange")?0:Math.round(v80Val(x)),x.method,x.payer,ol(x.owner),x.ratioJun,x.paid?"是":"否",x.note].map(csvCell).join(","));
   const text="﻿"+[head.join(",")].concat(rows).join("\r\n"); const how=v73FileOut("JunDa_ZiDa_expenses_"+new Date().toISOString().slice(0,10)+".csv",text,"text/csv;charset=utf-8"); if(how==="download") toast("已下載 CSV");
@@ -154,7 +156,7 @@ function v80SubmitExpense(f){
   if(cur!=="TWD"&&!(rate>0)){ hint.textContent="請輸入交易匯率（可在下方的匯率卡片設定預設值）。"; return; }
   let name=String(g("name")||"").trim(); if(!name){ if(kind==="atm") name="ATM 提款"; else if(kind==="exchange") name="換匯"; else { hint.textContent="請輸入名稱。"; return; } }
   const id=g("id"), old=id?(STATE.expenses||[]).find(x=>x.id===id):null;
-  const owner=g("owner"); const paidEl=f.elements.namedItem("paid");
+  const owner=(kind==="atm"||kind==="exchange")?(g("owner")||(old&&old.owner)||"pending"):(g("owner")||"pending"); const paidEl=f.elements.namedItem("paid");
   const rec=Object.assign({},old||{},{id:id||("e"+Date.now()+Math.floor(Math.random()*1000)),kind,date:g("date")||v80ExpDate(),time:g("time"),city:String(g("city")||"").trim(),name,cat:g("cat"),cur,amount,rate,twd:Math.round(amount*rate*100)/100,cardTwd:g("cardTwd")?Number(g("cardTwd")):"",method:g("method"),payer:g("payer"),owner,ratioJun:owner==="jun"?100:(owner==="zi"?0:(owner==="shared"?50:Math.max(0,Math.min(100,Number(g("ratioJun"))||0)))),shared:owner==="shared",paid:paidEl?paidEl.checked:true,note:String(g("note")||"").trim(),refundOf:g("refundOf")||(old&&old.refundOf)||"",updatedAt:new Date().toISOString()});
   /* V10.4 住宿：付款紀錄連到哪一間飯店（只有分類是「住宿」時才記，換成別的分類就取消連結） */
   { const sEl=f.elements.namedItem("stayId"); if(sEl){ const sv=g("cat")==="住宿"?String(sEl.value||""):""; rec.stayId=sv; rec.stayPay=sv?String(g("stayPay")||""):""; } }

@@ -512,7 +512,7 @@ try:
     pj.evaluate("STATE.rates.INR=(Number(STATE.rates.INR)||0.38)*1.2; saveState('')")
     pj.evaluate("setTab('sub',{sub:'settle'})"); pj.wait_for_timeout(300)
     se = pj.evaluate("""(()=>{ const T=v80ExpTotals(), v=document.querySelector('.v105'); const iss=[...v.querySelectorAll('.v105-iss')].map(d=>d.querySelector('summary b').textContent+':'+d.textContent);
-      return {net:T.netJun, total:T.total, big:v.querySelector('.v105-res .big').textContent, own:iss.some(t=>/^分攤方式還沒設定/.test(t)&&/LG晚餐/.test(t)), unpaid:iss.some(t=>/^標示「未付款」/.test(t)&&/LG未付課程/.test(t)),
+      return {net:T.netJun, total:T.total, big:v.querySelector('.v105-res .big').textContent, own:iss.some(t=>/^還沒選「算誰的」/.test(t)&&/LG晚餐/.test(t)), unpaid:iss.some(t=>/^標示「未付款」/.test(t)&&/LG未付課程/.test(t)),
         atm:/ATM 提款[\s\S]*筆/.test(v.innerText), tile:V98_T.settle[2]}; })()""")
     exp_total = lg0['total'] + 380 + 114 + 760 + 304 + (lr['twd'] if lr and lr['paid'] else 0)
     ck('LG3 最終結算：誰付誰的金額正確（只算已付、已設定分攤）；未付款、ATM 不算花費；待確認的紀錄列出來；更新匯率不改變；首頁「最終分帳」打開這頁',
@@ -527,6 +527,33 @@ try:
     pj.evaluate("""(()=>{ STATE.rates.INR=STATE.rates.INR/1.2; STATE.expenses=STATE.expenses.filter(x=>!/^lg105-/.test(x.id)&&x.name!=='LG自動城市測試'); viewDate=%s; saveState(''); })()""" % (json.dumps(lg0['vd'])))
     sync(pj); sync(pz)
     ck('LG5 測試資料清除後總支出回到原本；兩台手機沒有程式錯誤', round(pj.evaluate("v80ExpTotals().total")) == round(lg0['total']) and round(pz.evaluate("v80ExpTotals().total")) == round(lg0['total']) and not pj._errs and not pz._errs, (pj._errs[:2], pz._errs[:2]))
+    # ===== 分帳簡化（V10.6）：記帳只問「誰付的錢」「這筆算誰的」 =====
+    sp0 = pj.evaluate("(()=>{ const T=v80ExpTotals(); return {total:T.total, net:T.netJun}; })()")
+    pj.evaluate("v80ExpEdit=null; v80ExpRefund=null; setTab('sub',{sub:'expenses'})"); pj.wait_for_timeout(300)
+    dflt = pj.evaluate("(()=>{ const c=document.querySelector('#v80ExpForm input[name=owner]:checked'); const own=document.getElementById('v106Own'); return {v:c?c.value:'', main:!!(own&&!own.closest('details'))}; })()")
+    pj.fill('#v80ExpForm [name=amount]', '100'); pj.click('#v80ExpForm label:has(input[name=cur][value="TWD"])')
+    pj.click('#v80ExpForm label:has(input[name=payer][value="均大"])'); w1 = pj.inner_text('#v106Who')
+    pj.click('#v80ExpForm label:has(input[name=payer][value="姿大"])'); pj.click('#v80ExpForm label:has(input[name=owner][value="jun"])'); w2 = pj.inner_text('#v106Who')
+    pj.evaluate("document.querySelector('#v80ExpForm details.v81e-adv').open=true"); pj.fill('#v80ExpForm [name=ratioJun]', '70'); w3 = pj.inner_text('#v106Who')
+    pj.fill('#v80ExpForm [name=name]', 'SP比例測試'); pj.click('#v80ExpForm button[type=submit]'); pj.wait_for_timeout(500)
+    sr = pj.evaluate("(()=>{ const x=STATE.expenses.find(y=>y.name==='SP比例測試'); return x?{o:x.owner,r:x.ratioJun,p:x.payer}:null; })()")
+    ck('SP1 記帳表單：「這筆算誰的」直接在主畫面、預設兩人平分；下面一行白話寫出誰要給誰多少；改比例會自動選「其他比例」並正確存檔',
+       dflt == {'v': 'shared', 'main': True} and '姿大要給均大 NT$50' in w1 and '均大要給姿大 NT$100' in w2 and '均大要給姿大 NT$70' in w3 and sr == {'o': 'custom', 'r': 70, 'p': '姿大'}, (dflt, w1, w2, w3, sr))
+    mut(pj, """const mk=(o)=>Object.assign({kind:'spend',cur:'TWD',rate:1,paid:true,owner:'pending',ratioJun:50,date:'2027-02-27',time:'12:00',city:'阿格拉',cat:'餐飲',updatedAt:new Date().toISOString()},o);
+      STATE.expenses.push(mk({id:'sp106-1',name:'SP晚餐',amount:300,twd:300,payer:'均大'})); STATE.expenses.push(mk({id:'sp106-2',name:'SP嘟嘟車',amount:100,twd:100,payer:'姿大'}))""")
+    pj.evaluate("setTab('sub',{sub:'expenses'})"); pj.wait_for_timeout(300)
+    lst = pj.evaluate("(()=>{ const o=document.getElementById('v81eOwn'); return o?o.innerText:''; })()")
+    pj.click('[data-v106all]'); pj.wait_for_timeout(200)
+    mid = pj.evaluate("STATE.expenses.filter(x=>/^sp106-/.test(x.id)).map(x=>x.owner)")
+    pj.click('[data-v106all]'); pj.wait_for_timeout(300); sync(pj); sync(pz)
+    aft = pj.evaluate("STATE.expenses.filter(x=>/^sp106-/.test(x.id)).map(x=>x.owner)"); aftz = pz.evaluate("STATE.expenses.filter(x=>/^sp106-/.test(x.id)).map(x=>x.owner)")
+    card = pj.evaluate("(()=>{ const c=document.querySelector('.v106-split'), T=v80ExpTotals(); const big=c.querySelector('.v106-big').textContent; const m=big.match(/NT\\$([\\d,]+)/); return {big, n:m?Number(m[1].replace(/,/g,'')):0, net:T.netJun, txt:c.innerText}; })()")
+    ck('SP2 還沒選的紀錄：寫「還沒選「算誰的」」；「全部設成兩人平分」要按兩次才會改、改完兩台手機同步；分帳卡只寫付了／該出與誰給誰',
+       '還沒選「算誰的」' in lst and 'SP晚餐' in lst and mid == ['pending', 'pending'] and aft == ['shared', 'shared'] and aftz == ['shared', 'shared']
+       and '付了' in card['txt'] and '該出' in card['txt'] and abs(card['n'] - round(abs(card['net']))) <= 1 and round(card['net'] - sp0['net']) == round(-70 + 150 - 50), (lst[:120], mid, aft, aftz, card['big'], card['net'], sp0['net']))
+    pj.click('#v80ExpForm label:has(input[name=kind][value="atm"])'); pj.wait_for_timeout(100); hid = pj.evaluate("document.getElementById('v106Own').hidden")
+    pj.evaluate("(()=>{ STATE.expenses=STATE.expenses.filter(x=>!/^sp106-/.test(x.id)&&x.name!=='SP比例測試'); saveState(''); })()"); sync(pj); sync(pz)
+    ck('SP3 選「提款」時不問算誰的；測試資料清除後金額回到原本；沒有程式錯誤', hid and round(pj.evaluate("v80ExpTotals().total")) == round(sp0['total']) and round(pj.evaluate("v80ExpTotals().netJun")) == round(sp0['net']) and not pj._errs and not pz._errs, (hid, pj._errs[:2], pz._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
@@ -648,7 +675,7 @@ try:
     sync(pl)
     ck('T9 查到的天氣只存在這台手機，沒有寫進雲端', pl.evaluate("!!localStorage.getItem('jz-live-v1') && !JSON.stringify(STATE).includes('Open-Meteo')") and len(sql("select 1 from records where data::text like '%Open-Meteo%'")) == 0)
     ML.install(cl, fail=True); pl.evaluate("setTab('sub',{sub:'weather'})"); pl.wait_for_selector('[data-v94="now"] .v94-city')
-    pl.click('[data-v94act="wx"]'); pl.wait_for_function("document.querySelector('[data-v94=now]').innerText.includes('查到的資料')")
+    pl.click('[data-v94act="wx"]'); pl.wait_for_function("(()=>{ const t=document.querySelector('[data-v94=now]').innerText; return t.includes('查到的資料') && !t.includes('正在查詢'); })()")
     nw2 = pl.inner_text('[data-v94="now"]')
     ck('T10 查詢失敗時：保留上次的資料並註明是幾點查的', '20°C' in nw2 and '查詢於' in nw2 and ('失敗' in nw2 or '網路' in nw2), nw2[:200])
     ck('T11 過程中沒有程式錯誤', not pl._errs, pl._errs[:3]); cl.close()

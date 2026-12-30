@@ -21,7 +21,7 @@ spendTotals=function(){ const R={jun:0,zi:0,joint:0,pending:0,jointPaidByJun:0,j
     if(x.owner==="jun") R.jun+=v; else if(x.owner==="zi") R.zi+=v; else if(x.owner==="shared"||x.owner==="custom"){ R.joint+=v; if(x.payer==="均大") R.jointPaidByJun+=v; else if(x.payer==="姿大") R.jointPaidByZi+=v; } else R.pending+=v; });
   const M=u84Money(); R.unpaid=M.unpaid; R.refund=M.refund; R.atm=M.atm; R.exchange=M.exch; R.grand=M.net; R.rule=U84_RULE; return R; };
 function u84SpendLine(){ const t=spendTotals(), f=v=>"NT$"+Math.round(v).toLocaleString();
-  return '<p>總支出 '+f(t.grand)+'：均大個人 '+f(t.jun)+'　姿大個人 '+f(t.zi)+'　共同 '+f(t.joint)+(t.pending?'　分攤未設定 '+f(t.pending):'')+'</p><p class="muted" style="font-size:13px">'+U84_RULE+(t.unpaid?' 未付款 '+f(t.unpaid)+'。':'')+'</p>'; }
+  return '<p>總支出 '+f(t.grand)+'：均大的 '+f(t.jun)+'　姿大的 '+f(t.zi)+'　兩人平分 '+f(t.joint)+(t.pending?'　還沒選算誰的 '+f(t.pending):'')+'</p><p class="muted" style="font-size:13px">'+U84_RULE+(t.unpaid?' 未付款 '+f(t.unpaid)+'。':'')+'</p>'; }
 
 /* ---- 記帳頁 ---- */
 document.head.insertAdjacentHTML("beforeend",'<style id="u84Exp">'

@@ -130,5 +130,6 @@
  "modules/v103_prep.js",
  "modules/v104_stay.js",
  "modules/v105_ledger.js",
+ "modules/v106_split.js",
  "init.js"
 ]
