@@ -278,7 +278,7 @@ try:
                          ('before', '旅行預習', lambda r: r['lv'] == 'today'), ('during', '電子票券', lambda r: '票券' in r['t'] or '文件' in r['t']),
                          ('during', '旅行翻譯', lambda r: '翻譯' in r['t']), ('goa', '今日能量', lambda r: r['v'] == 'v-sub' and '流日' in r['t']),
                          ('goa', '靈魂之書', lambda r: r['sub'] == 'astro' and '均大的靈魂使用說明書' in r['t']), ('goa', '旅行相簿', lambda r: '相簿' in r['t'] or '照片' in r['t']),
-                         ('goa', '生命日誌', lambda r: '日誌' in r['t']), ('after', '最終分帳', lambda r: r['sub'] == 'expenses' and r['split']),
+                         ('goa', '生命日誌', lambda r: '日誌' in r['t']), ('after', '最終分帳', lambda r: r['sub'] == 'settle' and '最終結算' in r['t'] and '結算結果' in r['t']),
                          ('after', '智慧收藏', lambda r: r['lv'] == 'v81:fav'), ('after', '生命紀念冊', lambda r: r['sub'] == 'memorial')):
         r = tile(m, label); goes[label] = bool(ok(r))
     pj.click('nav button[data-go="home"]'); pj.evaluate("STATE.homeModeV80='before'; render('home')"); pj.wait_for_timeout(200)
@@ -480,6 +480,53 @@ try:
     pj.evaluate("""(()=>{ STATE.expenses=STATE.expenses.filter(x=>x.stayId!=='h4'); const s=Object.assign({},STATE.hotelStatus.h4); ['total','cur','rate','totalTwd','roomType','guests'].forEach(k=>delete s[k]); s.bookState='待確認'; s.confirmed=false; STATE.hotelStatus.h4=s;
       STATE.prepTasks.filter(t=>t.link&&t.link.kind==='hotel'&&t.link.id==='h4').forEach(t=>pSetStatus(t,t.v81prev&&t.v81prev!=='已完成'?t.v81prev:'待確認')); saveState(''); })()"""); sync(pj)
     ck('ST6 資料一致性：住宿 21 晚（北印度 12、德里過渡 1、果阿 8）；測試資料清除後總支出回到原本；沒有程式錯誤', au == [True] and round(pj.evaluate("v80ExpTotals().total")) == round(exp0) and not pj._errs, (au, pj._errs[:2]))
+    # ===== 記帳：自動帶入城市、城市與類別統計、最終結算（V10.5） =====
+    lg0 = pj.evaluate("(()=>{ const T=v80ExpTotals(); return {total:T.total, net:T.netJun, vd:viewDate||null}; })()")
+    ca = pj.evaluate("[['2027-02-27','09:30'],['2027-02-27','15:00'],['2027-03-07','08:00'],['2027-03-07','18:00'],['2027-02-10','10:00'],['2027-03-20','']].map(([d,t])=>v105CityAt(d,t))")
+    pj.evaluate("viewDate='2027-02-27'; v80ExpEdit=null; v80ExpRefund=null; setTab('sub',{sub:'expenses'})"); pj.wait_for_timeout(300)
+    pj.evaluate("document.querySelector('#v80ExpForm details.v81e-adv').open=true")
+    def lgtime(t):
+        pj.fill('#v80ExpForm input[name=time]', t); pj.dispatch_event('#v80ExpForm input[name=time]', 'change'); return pj.eval_on_selector('#v80ExpForm input[name=city]', 'e=>e.value')
+    c1 = lgtime('08:15'); c2 = lgtime('16:00')
+    pj.fill('#v80ExpForm [name=amount]', '500'); pj.fill('#v80ExpForm [name=name]', 'LG自動城市測試'); pj.click('#v80ExpForm button[type=submit]'); pj.wait_for_timeout(500)
+    lr = pj.evaluate("(()=>{ const x=STATE.expenses.find(y=>y.name==='LG自動城市測試'); return x?{city:x.city,date:x.date,time:x.time,twd:v80Val(x),paid:!!x.paid}:null; })()")
+    pj.evaluate("document.querySelector('#v80ExpForm details.v81e-adv').open=true")
+    pj.fill('#v80ExpForm input[name=city]', '法特普爾西克里'); c3 = lgtime('09:00')
+    ck('LG1 快速記帳自動帶入城市：換城市那天中午前是出發城市、之後是抵達城市；改時間會跟著改；自己改過城市就不再自動改；存檔城市正確',
+       ca == ['齋浦爾', '阿格拉', '菩提伽耶', '新德里', '台灣（行前）', '台灣（回國後）'] and c1 == '齋浦爾' and c2 == '阿格拉' and lr and lr['city'] == '阿格拉' and lr['time'] == '16:00' and c3 == '法特普爾西克里', (ca, c1, c2, lr, c3))
+    mut(pj, """const mk=(o)=>Object.assign({kind:'spend',cur:'INR',rate:0.38,paid:true,owner:'shared',ratioJun:50,shared:true,date:'2027-02-27',time:'12:00',updatedAt:new Date().toISOString()},o);
+      STATE.expenses.push(mk({id:'lg105-1',name:'LG午餐',cat:'餐飲',amount:1000,twd:380,payer:'均大',city:'阿格拉 Agra'}));
+      STATE.expenses.push(mk({id:'lg105-2',name:'LG嘟嘟車',cat:'交通',amount:300,twd:114,payer:'姿大',city:'Agra'}));
+      STATE.expenses.push(mk({id:'lg105-3',name:'LG圍巾',cat:'購物',amount:2000,twd:760,payer:'姿大',owner:'zi',ratioJun:0,shared:false,city:'齋浦爾 Jaipur',date:'2027-02-26'}));
+      STATE.expenses.push(mk({id:'lg105-4',name:'LG晚餐',cat:'餐飲',amount:800,twd:304,payer:'均大',owner:'pending',city:'阿格拉附近'}));
+      STATE.expenses.push(mk({id:'lg105-5',name:'LG未付課程',cat:'其他',amount:5000,twd:1900,payer:'均大',paid:false,city:'瓦拉納西'}));
+      STATE.expenses.push(mk({id:'lg105-6',name:'LG提款',kind:'atm',amount:10000,twd:3800,payer:'均大',city:'新德里'}))""")
+    pj.evaluate("setTab('sub',{sub:'expenses'})"); pj.wait_for_timeout(300)
+    sg = pj.evaluate("""(()=>{ const b=document.getElementById('v105Stats'); const rows=[...b.querySelectorAll('.v105-bars')[1].querySelectorAll('li b')].map(x=>x.textContent);
+      const T=v80ExpTotals(), A=v105Stats('all'), J=v105Stats('jun'), Z=v105Stats('zi'), g=b.querySelector('.v105-grid');
+      const ag=A.city['阿格拉']; return {rows, agN:ag?ag.n:0, all:Math.round(A.total)===Math.round(T.total), jun:Math.round(J.total)===Math.round(T.bJun), zi:Math.round(Z.total)===Math.round(T.bZi),
+        cols:getComputedStyle(g).gridTemplateColumns.split(' ').length, tap:Math.min(...[...b.querySelectorAll('.v105-who button')].map(x=>x.getBoundingClientRect().height)),
+        nextV104:!!(b.nextElementSibling&&b.nextElementSibling.id==='v104Exp')}; })()""")
+    ck('LG2 統計：「阿格拉 Agra / Agra / 阿格拉附近」合併成同一城市、依行程順序；全部與個人負擔加總和雙人分帳一致；手機一欄、按鈕夠大',
+       sg['rows'].count('阿格拉') == 1 and sg['agN'] >= 4 and sg['rows'].index('齋浦爾') < sg['rows'].index('阿格拉') and sg['all'] and sg['jun'] and sg['zi'] and sg['cols'] == 1 and sg['tap'] >= 44 and sg['nextV104'], sg)
+    pj.evaluate("STATE.rates.INR=(Number(STATE.rates.INR)||0.38)*1.2; saveState('')")
+    pj.evaluate("setTab('sub',{sub:'settle'})"); pj.wait_for_timeout(300)
+    se = pj.evaluate("""(()=>{ const T=v80ExpTotals(), v=document.querySelector('.v105'); const iss=[...v.querySelectorAll('.v105-iss')].map(d=>d.querySelector('summary b').textContent+':'+d.textContent);
+      return {net:T.netJun, total:T.total, big:v.querySelector('.v105-res .big').textContent, own:iss.some(t=>/^分攤方式還沒設定/.test(t)&&/LG晚餐/.test(t)), unpaid:iss.some(t=>/^標示「未付款」/.test(t)&&/LG未付課程/.test(t)),
+        atm:/ATM 提款[\s\S]*筆/.test(v.innerText), tile:V98_T.settle[2]}; })()""")
+    exp_total = lg0['total'] + 380 + 114 + 760 + 304 + (lr['twd'] if lr and lr['paid'] else 0)
+    ck('LG3 最終結算：誰付誰的金額正確（只算已付、已設定分攤）；未付款、ATM 不算花費；待確認的紀錄列出來；更新匯率不改變；首頁「最終分帳」打開這頁',
+       round(se['net'] - lg0['net']) == 133 and round(se['total']) == round(exp_total) and ('NT$' in se['big']) and se['own'] and se['unpaid'] and se['atm'] and 'data-sub="settle"' in se['tile'], (se, exp_total, lg0))
+    pj.click('[data-v105done]'); pj.wait_for_timeout(200); pj.click('[data-v105done]'); pj.wait_for_timeout(300); sync(pj); sync(pz)
+    d_j = pj.evaluate("(v105Done()||{}).text||''"); d_z = pz.evaluate("(v105Done()||{}).text||''")
+    mut(pj, "STATE.expenses.push({id:'lg105-7',kind:'spend',name:'LG加點',cat:'餐飲',cur:'TWD',rate:1,amount:50,twd:50,paid:true,payer:'均大',owner:'shared',ratioJun:50,shared:true,date:'2027-02-28',time:'20:00',city:'阿格拉',updatedAt:new Date().toISOString()})")
+    pj.evaluate("rerenderCurrent()"); pj.wait_for_timeout(200); chg = pj.evaluate("(document.querySelector('.v105-done.warn')||{}).textContent||''")
+    pj.click('[data-v105done]'); pj.wait_for_timeout(100); pj.click('[data-v105done]'); pj.wait_for_timeout(200)
+    pj.click('[data-v105undo]'); pj.wait_for_timeout(200); sync(pj); sync(pz)
+    ck('LG4 標記結算完成：兩台手機同步；之後又記帳會提醒重新確認；取消標記後兩邊都清掉', bool(d_j) and d_j == d_z and '重新確認' in chg and pj.evaluate("v105Done()") is None and pz.evaluate("v105Done()") is None, (d_j, d_z, chg))
+    pj.evaluate("""(()=>{ STATE.rates.INR=STATE.rates.INR/1.2; STATE.expenses=STATE.expenses.filter(x=>!/^lg105-/.test(x.id)&&x.name!=='LG自動城市測試'); viewDate=%s; saveState(''); })()""" % (json.dumps(lg0['vd'])))
+    sync(pj); sync(pz)
+    ck('LG5 測試資料清除後總支出回到原本；兩台手機沒有程式錯誤', round(pj.evaluate("v80ExpTotals().total")) == round(lg0['total']) and round(pz.evaluate("v80ExpTotals().total")) == round(lg0['total']) and not pj._errs and not pz._errs, (pj._errs[:2], pz._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
