@@ -554,6 +554,29 @@ try:
     pj.click('#v80ExpForm label:has(input[name=kind][value="atm"])'); pj.wait_for_timeout(100); hid = pj.evaluate("document.getElementById('v106Own').hidden")
     pj.evaluate("(()=>{ STATE.expenses=STATE.expenses.filter(x=>!/^sp106-/.test(x.id)&&x.name!=='SP比例測試'); saveState(''); })()"); sync(pj); sync(pz)
     ck('SP3 選「提款」時不問算誰的；測試資料清除後金額回到原本；沒有程式錯誤', hid and round(pj.evaluate("v80ExpTotals().total")) == round(sp0['total']) and round(pj.evaluate("v80ExpTotals().netJun")) == round(sp0['net']) and not pj._errs and not pz._errs, (hid, pj._errs[:2], pz._errs[:2]))
+    # ===== 旅行翻譯：印地語拼字與發音檢查、當地人確認（V10.7） =====
+    pj.evaluate("v80PhQ=''; v80PhCat='basic'; setTab('sub',{sub:'phrase'})"); pj.wait_for_timeout(300)
+    ph = pj.evaluate("""(()=>{ const F=V80_PH.filter(p=>p.fix); const ids=V80_PH.map(p=>p.id); const v=document.querySelector('.view.active');
+      return {n:V80_PH.length, uniq:new Set(ids).size, fixN:F.length, fixIds:F.map(p=>p.id), allOld:F.every(p=>p.fix.why&&(p.fix.hi||p.fix.ro)), intro:v.querySelector('.card p.muted').innerText,
+        row:[...v.querySelectorAll('.v80-ph')].find(r=>/洗手間/.test(r.innerText)).textContent, guide:(v.querySelector('.v107-guide')||{}).textContent||'', chip:!!v.querySelector('[data-v80phc="checked"]')}; })()""")
+    pj.fill('#v80PhQ', 'kuli'); pj.wait_for_timeout(300); srch = pj.evaluate("[...document.querySelectorAll('#v80PhList .v80-ph .zh')].map(x=>x.textContent)"); pj.fill('#v80PhQ', ''); pj.wait_for_timeout(200)
+    ck('PH1 印地語檢查：208 句都在、編號不變；改了 9 句並標示「已校對」與原本寫法；說明寫清楚檢查日期且仍非母語者校對；新拼音搜得到',
+       ph['n'] == 208 and ph['uniq'] == 208 and ph['fixN'] == 9 and ph['allOld'] and '2026/12/30' in ph['intro'] and '不是印地語母語者' in ph['intro'] and 'टॉयलेट' in ph['row'] and '已校對' in ph['row'] and '原本寫' in ph['row']
+       and 'ㄆ一ㄦ' in ph['guide'] and 'Bhaiya' in ph['guide'] and ph['chip'] and srch == ['我需要搬運工'], (ph['n'], ph['fixN'], ph['fixIds'], ph['intro'][:80], srch))
+    pj.click('[data-v107open="basic-15"]'); pj.fill('[data-v107note="basic-15"]', 'यह कितने का है जी?'); pj.click('[data-v107ck="no|basic-15"]'); pj.wait_for_timeout(300)
+    pj.click('[data-v107open="basic-01"]'); pj.click('[data-v107ck="ok|basic-01"]'); pj.wait_for_timeout(300); sync(pj); sync(pz)
+    c_j = pj.evaluate("[v107Ck('basic-15'), v107Ck('basic-01')]"); c_z = pz.evaluate("[v107Ck('basic-15'), v107Ck('basic-01')]")
+    pz.evaluate("v80PhQ=''; v80PhCat='checked'; setTab('sub',{sub:'phrase'})"); pz.wait_for_timeout(300)
+    zl = pz.evaluate("(()=>{ const r=[...document.querySelectorAll('#v80PhList .v80-ph')].find(x=>/這個多少錢/.test(x.innerText)); return {t:r?r.innerText:'', intro:document.querySelector('.view.active .card p.muted').innerText}; })()")
+    ck('PH2 當地人確認：記「看得懂／看不懂」和對方建議，兩台手機同步；「校對與確認」列出來；說明顯示確認句數',
+       c_j[0] and c_j[0]['s'] == 'no' and c_j[0]['note'] == 'यह कितने का है जी?' and c_j[0]['by'] == 'jun' and c_j[1]['s'] == 'ok' and c_z[0] and c_z[0]['s'] == 'no' and c_z[1] and c_z[1]['s'] == 'ok'
+       and '當地人看不懂' in zl['t'] and 'यह कितने का है जी?' in zl['t'] and '看得懂 1 句、看不懂 1 句' in zl['intro'], (c_j, c_z, zl['t'][:160], zl['intro'][-60:]))
+    pj.evaluate("v80PhCat='basic'; v80PhRefresh()"); pj.click('[data-v107open="basic-15"]'); pj.click('[data-v107ck="clr|basic-15"]'); pj.wait_for_timeout(200)
+    pj.click('[data-v107open="basic-01"]'); tap = pj.evaluate("Math.min(...[...document.querySelectorAll('#v107ck-basic-01 .v107-btns button')].map(b=>b.getBoundingClientRect().height))")
+    pj.click('[data-v107ck="clr|basic-01"]'); pj.wait_for_timeout(200); sync(pj); sync(pz)
+    pj.evaluate("setTab('sub',{sub:'emergency'})"); pj.wait_for_timeout(300); sos = pj.evaluate("document.querySelector('.view.active').innerText")
+    ck('PH3 清除確認後兩台都清掉；按鈕夠大；緊急求助頁也用修正後的句子；沒有程式錯誤',
+       pj.evaluate("v107Ck('basic-15')") is None and pz.evaluate("v107Ck('basic-15')") is None and pz.evaluate("v107Ck('basic-01')") is None and tap >= 44 and 'इमरजेंसी' in sos and not pj._errs and not pz._errs, (tap, pj._errs[:2], pz._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

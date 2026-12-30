@@ -131,5 +131,6 @@
  "modules/v104_stay.js",
  "modules/v105_ledger.js",
  "modules/v106_split.js",
+ "modules/v107_phrase.js",
  "init.js"
 ]
