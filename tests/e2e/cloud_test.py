@@ -389,7 +389,7 @@ try:
     pj.click('[data-u85vclose]'); pj.wait_for_timeout(300); pj.click('[id="v81x-%s"] [data-u85visit]' % k22); pj.wait_for_timeout(400)
     again = pj.evaluate("document.querySelector('#u85Visit [data-v101chk=\"0\"]').checked"); pj.click('[data-u85vclose]'); pj.wait_for_timeout(300)
     ck('FM3 3/16 轉機現場：兩段航班、給司機看的 T3 英文地址、出發前檢查可勾選，勾選會同步到雲端且重開還在',
-       hv['open'] and 'QP 1814' in hv['t'] and 'BR368' in hv['t'] and 'Terminal 3' in hv['t'] and hv['n'] == 5 and len(rec) == 1 and again, (hv['n'], hv['t'][:160], rec[:1], again))
+       hv['open'] and pj.evaluate("FLIGHTS_DOM_V100.find(f=>f.day==='d22').no") in hv['t'] and pj.evaluate("FLIGHTS_V72.filter(f=>f.dep&&f.dep.code==='DEL'&&/EVA/.test(f.airline)).pop().no") in hv['t'] and 'Terminal 3' in hv['t'] and hv['n'] == 5 and len(rec) == 1 and again, (hv['n'], hv['t'][:160], rec[:1], again))
     def visit(day, rx):
         pj.evaluate("activeDay='%s'; setTab('itin')" % day); pj.wait_for_timeout(300)
         k = pj.evaluate(SLOT % (day, rx))['key']; pj.click('[id="v81x-%s"] .u85-vbtn' % k); pj.wait_for_timeout(400)
@@ -409,7 +409,7 @@ try:
     sh = pj.inner_text('#u85Sheet'); has_btn = pj.evaluate("!!document.querySelector('#u85Sheet [data-sub=\"todaytix\"]')"); pj.evaluate("u85SheetClose()")
     tile = pj.evaluate("V98_T.tickets[2]")
     ck('TK1 今日票券：3/8 顯示 Akasa 航班卡、訂位代號待填寫；今日探險的票券面板有入口並列出國內航班；首頁「電子票券」改開今日票券',
-       tt['fl'] == 1 and 'QP 1817' in tt['t'] and '待填寫' in tt['t'] and has_btn and 'QP 1817' in sh and 'todaytix' in tile, (tt['fl'], sh[:200], tile))
+       tt['fl'] == 1 and pj.evaluate("FLIGHTS_DOM_V100.find(f=>f.day==='d14').no") in tt['t'] and '待填寫' in tt['t'] and has_btn and pj.evaluate("FLIGHTS_DOM_V100.find(f=>f.day==='d14').no") in sh and 'todaytix' in tile, (tt['fl'], sh[:200], tile))
     # ===== V10.3 行前準備：7 大分類＋母任務／子任務 =====
     pj.evaluate("setTab('sub',{sub:'pcenter'})"); pj.wait_for_timeout(300)
     pr = pj.evaluate("""(()=>{ const names=V81_GROUPS.map(g=>g[0]); const open=v81Tasks().filter(t=>pIsActive(t)&&!pIsDone(t)); const miss=open.filter(t=>names.indexOf(v81Grp(t))<0).map(t=>t.id);

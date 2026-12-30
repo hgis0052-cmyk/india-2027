@@ -20,7 +20,7 @@ export function scanText(text, opts = {}) {
   for (const [rx, label] of STRUCT) if (!(opts.allowPlaceholders && /@@/.test(rx.source)) && rx.test(text)) hits.push(label);
   return hits;
 }
-const TEXT = /\.(html?|js|mjs|cjs|json|css|txt|md|svg|webmanifest|map)$/i;
+const TEXT = /\.(html?|js|mjs|cjs|json|css|txt|md|svg|webmanifest|map|py|sh|ya?ml)$/i;
 export function scanDir(dir, opts = {}) {
   const out = [];
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(node_modules|private|build-private|\.git)$/.test(e.name)) walk(p); } else if (TEXT.test(e.name)) scanText(fs.readFileSync(p, 'utf8'), opts).forEach(h => out.push(path.relative(dir, p) + '：' + h)); });
