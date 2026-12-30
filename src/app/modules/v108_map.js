@@ -7,14 +7,14 @@
    站內地圖用 Leaflet（存在網站裡）＋ OpenStreetMap 底圖（標示來源；依使用政策不預先下載、不做離線底圖）。
    座標只用查證過的（私人資料 GEO.108，標示來源與精確度）；查不到的不放圖釘，改用名稱讓 Google Maps 搜尋。
    距離一律寫「直線」；車程只有粗估範圍，不是實際路線或即時路況。飯店沒確定的寫「飯店待確認」，不產生導航。 */
-/*@@PRIVATE?:GEO.108@@*/
+/*@@PRIVATE?:GEO.109@@*/
 const V108_GEO = typeof GEO_V108 !== "undefined" && GEO_V108 ? GEO_V108 : { date: "", p: {}, miss: {} };
 const V108_LF = "/vendor/leaflet-1.9.4/";
 const V108_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const V108_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者';
 const V108_TYPE = { temple: ["宗教場所", "#B54708"], buddhist: ["佛教聖地", "#C27A0E"], heritage: ["古蹟", "#1F5C46"], market: ["市集", "#7A4E9E"], ghat: ["河壇", "#2F6FB5"],
-  nature: ["自然", "#3F8F5F"], beach: ["海灘", "#1E88A8"], church: ["教堂", "#8A5A44"], airport: ["機場", "#455A64"], station: ["火車站", "#455A64"], hotel: ["住宿", "#9E2A2B"], place: ["地點", "#6B5F52"] };
-const V108_SRC = { W: "維基百科資訊欄座標", WG: "維基百科外部連結的座標", you: "你們填寫的座標" };
+  nature: ["自然", "#3F8F5F"], beach: ["海灘", "#1E88A8"], church: ["教堂", "#8A5A44"], museum: ["博物館", "#6B4E9E"], airport: ["機場", "#455A64"], station: ["火車站", "#455A64"], hotel: ["住宿", "#9E2A2B"], place: ["地點", "#6B5F52"] };
+const V108_SRC = { W: "維基百科資訊欄座標", WG: "維基百科外部連結的座標", WX: "維基百科舊版條目與 Waymarking 實地 GPS 一致", WM: "Waymarking 實地 GPS", WV: "Wikivoyage", B: "bhaktibharat.com（已用距離說明核對）", LL: "latlong.net 與 aroundus 兩個來源一致", SY: "Sygic 與 findlatitudeandlongitude 兩個來源一致", you: "你們填寫的座標" };
 const V108_PREC = { s: "", a: "區域範圍（約略位置）", ap: "機場基準點（不是航廈門口）", you: "" };
 let v108DayOpen = false, v108Spot = "", v108Layers = { route: true, spots: true, hotels: true, sacred: false, hubs: true, supply: false, visited: false, fav: false }, v108MapDay = "", v108View = null;
 const v108Maps = {};
@@ -24,6 +24,7 @@ function v108Geo(key) {
   const g = (V108_GEO.p || {})[key]; if (!g || !isFinite(g[0]) || !isFinite(g[1])) return null;
   return { lat: +g[0], lng: +g[1], prec: g[2] || "s", src: g[3] || "W", area: g[4] || "", web: g[5] || "", type: g[6] || "place" };
 }
+function v108KnownAddr(k) { return ((V108_GEO.a || {})[k]) || ""; }
 function v108Km(a, b) { const R = 6371, r = x => x * Math.PI / 180; const dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
   const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 function v108KmTxt(km) { return km < 1 ? Math.round(km * 1000 / 10) * 10 + " 公尺" : (km < 10 ? km.toFixed(1) : Math.round(km)) + " 公里"; }
@@ -31,8 +32,10 @@ function v108Min(m) { m = Math.max(5, Math.round(m / 5) * 5); return m < 60 ? m 
 /* 粗估：道路通常比直線長 1.3～1.7 倍；市區時速約 12～25 公里，城市之間約 35～55 公里。只給範圍，不是實際路線 */
 function v108Est(km) {
   if (km < 0.25) return "很近，步行可到";
+  if (km < 0.8) return "步行可到，粗估走路約 " + v108Min(km * 1.3 / 4.5 * 60);
   const city = km < 20, lo = km * 1.3 / (city ? 25 : 55) * 60, hi = km * 1.7 / (city ? 12 : 35) * 60;
-  return "粗估車程 " + v108Min(lo) + "～" + v108Min(hi);
+  const a = v108Min(lo), b = v108Min(hi);
+  return a === b ? "粗估車程約 " + a : "粗估車程 " + a + "～" + b;
 }
 function v108Search(q) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q); }
 function v108Addr(p) {
@@ -65,9 +68,9 @@ function v108Hotel(h, role) {
 function v108SlotPlace(d, i) {
   const s = d.slots[i]; if (!s) return null; const text = String(s[1] || "");
   const k = v81xPlace(d, text);
-  if (k) { const a = DATA.attractions[k] || {}; const geo = v108Geo(k); return { key: k, kind: "attr", zh: a.zh || k, en: a.en || "", mq: a.mq || a.en || "", geo, type: geo ? geo.type : "place", photo: k, web: geo ? geo.web : "" }; }
+  if (k) { const a = DATA.attractions[k] || {}; const geo = v108Geo(k); return { key: k, kind: "attr", zh: a.zh || k, en: a.en || "", mq: a.mq || a.en || "", geo, type: geo ? geo.type : "place", photo: k, web: geo ? geo.web : "", addr: v108KnownAddr(k) }; }
   const x = typeof v101Info === "function" ? v101Info(d, text) : null; if (!x) return null;
-  if (x.spot) { const geo = v108Geo("s:" + x.spot.id); return { key: "s:" + x.spot.id, kind: "spot", zh: x.spot.zh, en: x.spot.en, mq: x.spot.mq || "", geo, type: geo ? geo.type : (x.spot.type || "place"), web: geo ? geo.web : "" }; }
+  if (x.spot) { const geo = v108Geo("s:" + x.spot.id); return { key: "s:" + x.spot.id, kind: "spot", zh: x.spot.zh, en: x.spot.en, mq: x.spot.mq || "", geo, type: geo ? geo.type : (x.spot.type || "place"), web: geo ? geo.web : "", addr: v108KnownAddr("s:" + x.spot.id) }; }
   if (x.hub && x.hub.hub) { const H = V101_HUBS[x.hub.hub], geo = v108Geo("h:" + x.hub.hub); return { key: "h:" + x.hub.hub, kind: "hub", zh: H.zh, en: H.en, mq: H.mq, geo, type: H.kind === "station" ? "station" : "airport", web: geo ? geo.web : "", flight: !!x.hub.f }; }
   if (x.hub && x.hub.hotel) return v108Hotel(x.hub.hotel, x.hub.kind);
   return null;
@@ -91,7 +94,8 @@ function v108Leg(a, b, d) {
   const km = v108Km(a.geo, b.geo);
   if (a.type === "airport" && b.type === "airport" && km > 100) return { t: "搭機（直線 " + v108KmTxt(km) + "，不是車程）", km, mode: "fly" };
   if (a.type === "station" && b.type === "station") return { t: "搭火車（直線 " + v108KmTxt(km) + "，鐵路距離不同）", km, mode: "train" };
-  return { t: "直線 " + v108KmTxt(km) + "｜" + v108Est(km) + "（不是即時路況）", km, mode: "road" };
+  const e = v108Est(km);
+  return { t: "直線 " + v108KmTxt(km) + "｜" + e + (/車程/.test(e) ? "（不是即時路況）" : ""), km, mode: "road" };
 }
 /* Google Maps 完整路線：手機瀏覽器最多 3 個中途點，所以每段最多 5 站；搭機、搭火車的地方分段 */
 function v108Routes(S) {
@@ -106,7 +110,7 @@ function v108Routes(S) {
 }
 function v108StartMin(t) { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || "")); return m ? (+m[1]) * 60 + (+m[2]) : null; }
 function v108Next(d, S) {
-  const visit = S.filter(p => p.kind !== "hotel" || p.role === "end");
+  const visit = S.filter(p => (p.kind !== "hotel" || p.role === "end") && (p.nav || p.mq));
   if (d.date === todayIndia()) { const now = p0Now().min; const up = visit.find(p => !p.done && (v108StartMin(p.t) == null || v108StartMin(p.t) >= now - 30)); if (up) return up; }
   return visit.find(p => !p.done) || null;
 }
@@ -142,29 +146,32 @@ function v108DayCard(d) {
   const nx = v108Next(d, S), tonight = S.find(p => p.role === "end"), R = v108Routes(S);
   const geoN = S.filter(p => p.geo).length, legs = S.slice(1).map((p, i) => v108Leg(S[i], p)).filter(L => L.mode === "road");
   const kmSum = legs.length && legs.every(L => L.km != null) ? legs.reduce((a, L) => a + L.km, 0) : 0, isToday = d.date === todayIndia();
-  if (!S.some(p => p.kind !== "hotel")) return '<section class="card v108-day v108-free" id="v108Day" data-v108d="' + v108Esc(d.id) + '"><span class="v108-t">今日探索地圖</span><p class="v108-note">這天沒有排定要去的地點（' + v108Esc(d.city) + '）。' + (/果阿|Goa/.test(d.city) ? '想出門的話，可以看果阿可選景點。' : '') + '</p><div class="v108-acts"><button type="button" class="v108-b" data-v108x="fullmap" data-v108d="">打開旅行地圖</button></div></section>';
+  if (!S.some(p => p.kind !== "hotel")) return '<section class="card v108-day v108-free" id="v108Card" data-v108d="' + v108Esc(d.id) + '"><span class="v108-t">今日探索地圖</span><p class="v108-note">這天沒有排定要去的地點（' + v108Esc(d.city) + '）。' + (/果阿|Goa/.test(d.city) ? '想出門的話，可以看果阿可選景點。' : '') + '</p><div class="v108-acts"><button type="button" class="v108-b" data-v108x="fullmap" data-v108d="">打開旅行地圖</button></div></section>';
   const hotelBtn = !u85Hotel(d) ? '<span class="v108-b off">今晚搭機返台</span>'
     : (tonight && tonight.nav ? '<a class="v108-b" href="' + v108Esc(tonight.nav) + '" target="_blank" rel="noopener">返回今晚飯店</a>' : '<span class="v108-b off">飯店待確認，沒有導航</span>');
   const stop = (p, i) => {
     const leg = i ? v108Leg(S[i - 1], p) : null, col = (V108_TYPE[p.type] || V108_TYPE.place)[1];
     const tag = p.kind === "hotel" ? '<span class="v108-n h" aria-hidden="true">住</span>' : '<span class="v108-n" style="background:' + col + '" aria-hidden="true">' + p.n + '</span>';
-    return (leg ? '<li class="v108-leg' + (leg.mode && leg.mode !== "road" ? ' t' : '') + '">' + v108Esc(leg.t) + '</li>' : '')
+    const quiet = leg && leg.km == null && ((p.kind === "hotel" && !p.geo) || (S[i - 1].kind === "hotel" && !S[i - 1].geo));
+    return (leg && !quiet ? '<li class="v108-leg' + (leg.mode && leg.mode !== "road" ? ' t' : '') + '">' + v108Esc(leg.t) + '</li>' : '')
       + '<li class="v108-st' + (p.done ? ' done' : '') + '">' + tag + '<div class="v108-sb"><b>' + v108Esc(p.zh) + (p.done ? ' <span class="v108-ok">已造訪</span>' : '') + '</b>'
       + '<small>' + v108Esc([p.t && !/^(出發|今晚)$/.test(p.t) ? p.t : (p.role === "start" ? "出發" : p.role === "end" ? "今晚住宿" : ""), p.en].filter(Boolean).join("・")) + '</small>'
       + (p.kind === "hotel" && p.st ? '<small class="v108-hs ' + p.st.k + '">' + v108Esc(p.st.t) + '</small>' : '')
       + (!p.geo ? '<small class="v108-nog">' + (p.kind === "hotel" ? (p.st && p.st.k === "tbd" ? "沒有地圖位置" : "地圖位置：用地址導航（還沒有座標）") : "座標待確認，導航用名稱搜尋") + '</small>' : (V108_PREC[p.geo.prec] ? '<small class="v108-nog">' + V108_PREC[p.geo.prec] + '</small>' : ''))
       + '</div><div class="v108-sa">' + (p.nav || p.mq ? '<a href="' + v108Esc(p.nav || navUrl(p.mq)) + '" target="_blank" rel="noopener" aria-label="導航到' + v108Esc(p.zh) + '">導航</a>' : '') + '</div></li>';
   };
-  return '<details class="card v108-day" id="v108Day" data-v108d="' + v108Esc(d.id) + '"' + (v108DayOpen ? ' open' : '') + '>'
-    + '<summary><span class="v108-t">今日探索地圖</span><span class="v108-s">' + v108Esc(v108Md(d)) + '・' + S.filter(p => p.kind !== "hotel").length + ' 個地點' + (kmSum ? '・車程直線合計約 ' + v108KmTxt(kmSum) : '') + '</span></summary>'
+  const hotelGap = S.some((p, i) => i && (!p.geo || !S[i - 1].geo) && (p.kind === "hotel" ? !p.geo : !S[i - 1].geo && S[i - 1].kind === "hotel"));
+  return '<section class="card v108-day" id="v108Card" data-v108d="' + v108Esc(d.id) + '">'
+    + '<div class="v108-hd"><span class="v108-t">今日探索地圖</span><span class="v108-s">' + v108Esc(v108Md(d)) + '・' + S.filter(p => p.kind !== "hotel").length + ' 個地點' + (kmSum ? '・車程直線合計約 ' + v108KmTxt(kmSum) : '') + '</span></div>'
     + '<div class="v108-acts">' + (nx && (nx.nav || nx.mq) ? '<a class="v108-b pri" href="' + v108Esc(nx.nav || navUrl(nx.mq)) + '" target="_blank" rel="noopener">' + (isToday ? '下一站：' : '第一站：') + v108Esc(nx.zh) + '</a>' : '<span class="v108-b off">今天的地點都完成了</span>')
     + hotelBtn + (R.length ? '<a class="v108-b" href="' + v108Esc(R[0].url) + '" target="_blank" rel="noopener">今日完整路線' + (R.length > 1 ? '（第 1 段）' : '') + '</a>' : '')
     + '<button type="button" class="v108-b" data-v108x="share" data-v108d="' + v108Esc(d.id) + '">分享路線給司機</button></div>'
+    + '<details class="v108-body" id="v108Day" data-v108d="' + v108Esc(d.id) + '"' + (v108DayOpen ? ' open' : '') + '><summary>展開地圖與完整路線</summary>'
     + '<div class="v108-map" id="v108DayMap" data-v108d="' + v108Esc(d.id) + '" role="region" aria-label="' + v108Esc(v108Md(d)) + ' 的地圖，' + geoN + ' 個地點有座標"></div>'
-    + '<p class="v108-note">虛線只表示行程順序，不是實際道路。距離都是直線；車程是粗估範圍，實際請按「導航」用 Google Maps 查看。' + (geoN < S.length ? '有 ' + (S.length - geoN) + ' 個地點沒有座標，沒有出現在地圖上。' : '') + '</p>'
+    + '<p class="v108-note">虛線只表示行程順序，不是實際道路。距離都是直線；車程是粗估範圍，實際請按「導航」用 Google Maps 查看。' + (geoN < S.length ? '有 ' + (S.length - geoN) + ' 個地點沒有座標，沒有出現在地圖上。' : '') + (hotelGap ? '飯店還沒有座標，所以和飯店之間不顯示距離。' : '') + '</p>'
     + '<ol class="v108-list">' + S.map(stop).join("") + '</ol>'
     + (R.length > 1 ? '<div class="v108-segs"><b>今日完整路線（Google Maps 每段最多 5 站）</b>' + R.map((r, i) => '<a href="' + v108Esc(r.url) + '" target="_blank" rel="noopener">第 ' + (i + 1) + ' 段：' + v108Esc(r.from.zh) + ' → ' + v108Esc(r.to.zh) + '（' + r.n + ' 站）</a>').join("") + '</div>' : '')
-    + '</details>';
+    + '</details></section>';
 }
 
 /* ---------- Leaflet 載入與地圖 ---------- */
@@ -306,7 +313,7 @@ function v108All() {
   }); });
   /* 果阿可選景點：不在固定行程裡，但有座標的也放進來 */
   Object.keys(DATA.attractions || {}).forEach(k => { if (P[k]) return; const geo = v108Geo(k); if (!geo) return; const a = DATA.attractions[k];
-    P[k] = { key: k, kind: "attr", zh: a.zh || k, en: a.en || "", mq: a.mq || a.en || "", geo, type: geo.type, photo: k, web: geo.web, days: [], slotKeys: [], optional: true }; order.push(k); });
+    P[k] = { key: k, kind: "attr", zh: a.zh || k, en: a.en || "", mq: a.mq || a.en || "", geo, type: geo.type, photo: k, web: geo.web, addr: v108KnownAddr(k), days: [], slotKeys: [], optional: true }; order.push(k); });
   const ph = {}; (typeof mediaCache !== "undefined" ? mediaCache : []).forEach(x => { if (x && x.site) ph[x.site] = (ph[x.site] || 0) + 1; });
   return order.map(k => { const p = P[k]; p.visited = p.slotKeys && p.slotKeys.some(s => STATE.done[s]); p.faved = p.slotKeys && p.slotKeys.some(s => STATE.fav[s]);
     p.photos = (ph[p.key] || 0) + (ph[p.key.replace(/^s:/, "")] || 0) + (p.slotKeys || []).reduce((a, s) => a + (ph["slot:" + s] || 0), 0); return p; });
@@ -410,6 +417,7 @@ document.addEventListener("click", function (ev) {
 document.addEventListener("change", function (ev) { const t = ev.target; if (t && t.id === "v108MapDay") { v108MapDay = t.value; if (!v108Layers.spots) v108Layers.spots = true; v108Kill("v108Full"); v108View = null; rerenderCurrent(); } });
 
 document.head.insertAdjacentHTML("beforeend", '<style id="v108Css">'
+  + '.v108-hd{display:grid;gap:2px}.v108-body>summary{list-style:none;cursor:pointer;min-height:46px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#F7F1E6;color:#1F5C46;font-weight:700;font-size:14px}.v108-body>summary::-webkit-details-marker{display:none}.v108-body>summary:after{content:" ▾"}.v108-body[open]>summary:after{content:" ▴"}.v108-body[open]>summary{margin-bottom:10px}body.dark .v108-body>summary{background:#22332E;color:#EDE6D6}'
   + '.v108-free{display:grid;gap:4px}.v108-day>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:48px;justify-content:center}.v108-day>summary::-webkit-details-marker{display:none}'
   + '.v108-day>summary:after{content:"展開地圖 ▾";font-size:12px;color:#C27A0E;font-weight:700}.v108-day[open]>summary:after{content:"收起 ▴"}'
   + '.v108-t{font-family:"Noto Serif TC",Georgia,serif;font-size:19px;font-weight:800;color:#1F5C46}.v108-s{font-size:13px;color:#6B5F52}'

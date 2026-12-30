@@ -582,18 +582,18 @@ try:
     for _c in (ctxJ, pz.context):
         _c.route('https://tile.openstreetmap.org/**', lambda r: r.fulfill(status=200, body=_tile, headers={'content-type': 'image/png'}))
     pj.evaluate("activeDay='d06'; setTab('itin')"); pj.wait_for_timeout(300)
-    m0 = pj.evaluate("(()=>{ const c=document.getElementById('v108Day'); return {card:!!c, geo:Object.keys(V108_GEO.p).length, nog:document.querySelectorAll('#v108Day .v108-nog').length}; })()")
+    m0 = pj.evaluate("(()=>{ const c=document.getElementById('v108Card'); return {card:!!c, geo:Object.keys(V108_GEO.p).length, nog:document.querySelectorAll('#v108Card .v108-nog').length}; })()")
     ck('MP1 地點座標還沒放進資料庫時：每日地圖照常顯示，沒有座標的地點註明「座標待確認」，導航改用名稱', m0['card'] and m0['geo'] == 0 and m0['nog'] >= 5 and not pj._errs, (m0, pj._errs[:2]))
-    sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code','GEO.108',$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', 'GEO.108.js'), encoding='utf-8').read()}), jun_id)
+    sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code','GEO.109',$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', 'GEO.109.js'), encoding='utf-8').read()}), jun_id)
     pj.reload(); loaded(pj); pj.wait_for_timeout(800)
     days = pj.evaluate(r"""(()=>{ const out=[]; DATA.itinerary.forEach(d=>{ activeDay=d.id; setTab('itin');
-        const c=document.getElementById('v108Day'), S=v108Stops(d), R=v108Routes(S), real=S.filter(p=>p.kind!=='hotel');
-        const legs=[...document.querySelectorAll('#v108Day .v108-leg')].map(x=>x.textContent);
-        const urls=[...document.querySelectorAll('#v108Day a[href*="/maps/dir/"]')].map(a=>a.getAttribute('href'));
+        const c=document.getElementById('v108Card'), S=v108Stops(d), R=v108Routes(S), real=S.filter(p=>p.kind!=='hotel');
+        const legs=[...document.querySelectorAll('#v108Card .v108-leg')].map(x=>x.textContent);
+        const urls=[...document.querySelectorAll('#v108Card a[href*="/maps/dir/"]')].map(a=>a.getAttribute('href'));
         const tbd=S.filter(p=>p.kind==='hotel'&&p.st&&p.st.k==='tbd'), tbdNav=tbd.some(p=>p.nav||p.mq);
         const back=c?[...c.querySelectorAll('.v108-acts > *')].map(x=>x.textContent).join('|'):'';
         const free=c&&c.classList.contains('v108-free');
-        const okLegs=legs.every(t=>/直線|距離未知|搭機|搭火車/.test(t)) && legs.filter(t=>/直線/.test(t)&&!/搭/.test(t)).every(t=>/粗估|步行可到/.test(t)&&/不是即時路況/.test(t));
+        const okLegs=legs.every(t=>/直線|距離未知|搭機|搭火車/.test(t)) && legs.filter(t=>/直線/.test(t)&&!/搭/.test(t)).every(t=>(/粗估車程/.test(t)&&/不是即時路況/.test(t))||/步行可到/.test(t));
         const okUrls=urls.every(u=>u.indexOf('https://www.google.com/maps/dir/?api=1&')===0) && R.every(r=>r.n<=5 && (r.url.match(/%7C/g)||[]).length<=2);
         const tonight=u85Hotel(d), ts=tonight?v108HotelState(tonight).k:'none';
         const okBack= free ? true : (ts==='none' ? /今晚搭機返台/.test(back) : (ts==='tbd' ? /飯店待確認/.test(back) : /返回今晚飯店/.test(back)));
@@ -602,6 +602,14 @@ try:
     bad = [x for x in days if not (x['card'] and x['okLegs'] and x['okUrls'] and not x['tbdNav'] and x['okBack'] and (x['free'] or x['li'] == x['S']))]
     ck('MP2 22 天逐日檢查：每天都有今日探索地圖且日期一致；距離都寫「直線」、車程是粗估；Google Maps 路線每段最多 5 站；飯店待確認不產生導航；返回飯店按鈕狀態正確',
        len(days) == 22 and not bad and sum(x['geo'] for x in days) >= 40 and sum(1 for x in days if x['free']) == 7, (len(days), bad[:3], sum(x['geo'] for x in days)))
+    pj.evaluate("v108DayOpen=false; activeDay='d06'; setTab('itin')"); pj.wait_for_timeout(300)
+    nv = pj.evaluate(r"""(()=>{ const c=document.getElementById('v108Card'), b=document.getElementById('v108Day');
+      const kb=v108Geo('s:kaal'), vp=v108Geo('vishnupad'), th=v108KnownAddr('thatheri'), dg=v108KnownAddr('dungeshwari');
+      const acts=[...c.querySelectorAll(':scope > .v108-acts > *')].filter(x=>x.offsetParent!==null).length;
+      return {closed:!b.open, acts, hotelLegs:[...c.querySelectorAll('.v108-leg')].filter(x=>/飯店還沒有座標/.test(x.textContent)).length, note:/飯店還沒有座標，所以和飯店之間不顯示距離/.test(c.textContent),
+        kb:!!kb&&kb.src==='B', vp:!!vp&&Math.abs(vp.lat-24.7774)<0.001, th:/Ghasi Tola/.test(th), dg:/Dungeshwari Hills/.test(dg), miss:!!V108_GEO.miss.dungeshwari&&!v108Geo('dungeshwari'), n:Object.keys(V108_GEO.p).length}; })()""")
+    ck('MP8 V10.9：常用按鈕不用展開就看得到；和沒有座標的飯店之間不再重複顯示「距離未知」；補上 10 個地點座標與 8 個已查證地址；說法不一致的苦行山仍不放座標',
+       nv['closed'] and nv['acts'] >= 3 and nv['hotelLegs'] == 0 and nv['note'] and nv['kb'] and nv['vp'] and nv['th'] and nv['dg'] and nv['miss'] and nv['n'] == 68, nv)
     pj.evaluate("activeDay='d06'; setTab('itin')"); pj.wait_for_timeout(300); pj.click('#v108Day > summary')
     pj.wait_for_function("document.getElementById('v108DayMap') && document.getElementById('v108DayMap').dataset.pins", timeout=20000)
     p06 = pj.evaluate("[+document.getElementById('v108DayMap').dataset.pins, v108Stops(DATA.itinerary.find(x=>x.id==='d06')).filter(p=>p.geo).length, document.querySelectorAll('#v108DayMap .leaflet-marker-icon').length]")
