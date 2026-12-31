@@ -731,6 +731,27 @@ try:
     ck('AJ3 中英文行程：3/2 有英文景點名稱（Assi Ghat、Kashi Vishwanath）與中文、必做標記；3/7 航班時間正確；原始版／調整版比較頁列出不同的日期並可切換',
        'Day 08' in sh and 'Assi Ghat' in sh and 'Kashi Vishwanath' in sh and '阿西河壇' in sh and '★ Must' in sh and 'Varanasi' in sh and '@@' not in sh
        and '11:30–13:20' in t13 and 'Flight:' in t13 and '原始版與調整版比較' in cmp_ and '有 ' in cmp_ and '使用原始版' in cmp_ and not pj._errs, (sh[:200], cmp_[:120], pj._errs[:2]))
+    # ===== 餐廳收藏（V11.3）=====
+    pj.evaluate("STATE.expenses.push({id:'e_rs1',kind:'spend',cat:'餐飲',name:'Test Thali House',date:'2027-03-03',time:'13:10',city:'鹿野苑',amount:800,cur:'INR',twd:300,paid:true,payer:'共同資金',owner:'shared',method:'現金'}); saveState(); setTab('sub',{sub:'expenses'})")
+    pj.wait_for_timeout(300); pj.click('[data-v114fromexp="e_rs1"]'); pj.wait_for_selector('#v114Form')
+    pre = pj.evaluate("[v114n.value, v114d.value, v114c.value, v114m.value, v114e.value]")
+    pj.fill('#v114di', '素食 Thali'); pj.select_option('#v114v', '素食友善'); pj.check('#v114Form input[name=again]'); pj.click('#v114Form button[type=submit]'); pj.wait_for_timeout(400)
+    rid = pj.evaluate("Object.values(STATE.restos).find(x=>x.expId==='e_rs1').id")
+    pj.click('[data-v114rate="%s|jun|5"]' % rid); pj.wait_for_timeout(200)
+    zbtn = pj.evaluate("!!document.querySelector('[data-v114rate=\"%s|zi|3\"]')" % rid)
+    sync(pj); sync(pz); pz.evaluate("setTab('sub',{sub:'restos'})"); pz.wait_for_timeout(300)
+    pz.click('[data-v114rate="%s|zi|3"]' % rid); pz.wait_for_timeout(200); sync(pz); sync(pj)
+    rs = pj.evaluate("(()=>{ const x=STATE.restos['%s']; return {name:x.name, city:x.city, again:x.again, veg:x.veg, j:v114Rate('%s','jun'), z:v114Rate('%s','zi')}; })()" % (rid, rid, rid))
+    ck('RS1 餐廳收藏：從記帳的餐飲紀錄一鍵加入（帶入名稱、日期、城市、那筆花費）；兩人各自評分、互不覆蓋並同步；登入時只能評自己的分數',
+       pre == ['Test Thali House', '2027-03-03', '鹿野苑', '午餐', 'e_rs1'] and rs['again'] and rs['veg'] == '素食友善' and rs['j'] == 5 and rs['z'] == 3 and not zbtn, (pre, rs, zbtn))
+    pj.evaluate("setTab('sub',{sub:'restos'})"); pj.wait_for_timeout(300)
+    pj.click('[data-v114f="again"]'); pj.wait_for_timeout(200); fa = pj.evaluate("document.querySelectorAll('.v114-c').length")
+    pj.once('dialog', lambda d: d.accept()); pj.click('[data-v114del="%s"]' % rid); pj.wait_for_timeout(300)
+    gone = pj.evaluate("({card:!!document.getElementById('v114-%s'), trash:document.body.innerText.includes('最近刪除（1）')})" % rid)
+    pj.click('details:has([data-v114undo]) > summary'); pj.click('[data-v114undo="%s"]' % rid); pj.wait_for_timeout(300); back = pj.evaluate("!!document.getElementById('v114-%s') && !STATE.restos['%s'].del" % (rid, rid))
+    pj.evaluate("activeDay='d09'; setTab('itin')"); pj.wait_for_timeout(300); dayl = pj.inner_text('#v111Spend')
+    ck('RS2 篩選「想再去」；刪除先放到「最近刪除」，可以復原；3/3 每日頁「今日花費」列出當天的餐廳；沒有程式錯誤',
+       fa == 1 and not gone['card'] and gone['trash'] and back and 'Test Thali House' in dayl and not pj._errs and not pz._errs, (fa, gone, back, pj._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

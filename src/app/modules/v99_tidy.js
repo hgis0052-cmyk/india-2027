@@ -3,7 +3,7 @@
    ・資料安全中心：「更新網站前」移到最上面並改成網站版的步驟；Artifact 時期的搬家與救援工具收進「舊版工具」
    ・花費頁：資料安全列平常放在「快速記帳」下面，有紅色警示才放最上面
    ・不刪除任何功能、按鈕或使用者資料；只是移動位置與更正過時的說明 */
-const V99_SITE = { ver: "V11.2", date: "2026-12-31" };
+const V99_SITE = { ver: "V11.3", date: "2026-12-31" };
 
 function v99Frag(h) { const t = document.createElement("template"); t.innerHTML = h; return t; }
 function v99Card(R, re) {

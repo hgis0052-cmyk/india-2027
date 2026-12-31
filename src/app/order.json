@@ -139,5 +139,6 @@
  "modules/v112_data.js",
  "modules/v112_place.js",
  "modules/v113_adjust.js",
+ "modules/v114_resto.js",
  "init.js"
 ]
