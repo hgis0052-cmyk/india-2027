@@ -752,6 +752,16 @@ try:
     pj.evaluate("activeDay='d09'; setTab('itin')"); pj.wait_for_timeout(300); dayl = pj.inner_text('#v111Spend')
     ck('RS2 篩選「想再去」；刪除先放到「最近刪除」，可以復原；3/3 每日頁「今日花費」列出當天的餐廳；沒有程式錯誤',
        fa == 1 and not gone['card'] and gone['trash'] and back and 'Test Thali House' in dayl and not pj._errs and not pz._errs, (fa, gone, back, pj._errs[:2]))
+    # ===== 回收區（V11.4）=====
+    pj.evaluate("setTab('sub',{sub:'expenses'})"); pj.wait_for_timeout(300)
+    pj.click('[data-v80exp="del|e_rs1"]'); pj.wait_for_timeout(150); pj.click('[data-v80exp="del|e_rs1"]'); pj.wait_for_timeout(300)
+    tj = pj.evaluate("({gone:!STATE.expenses.some(x=>x.id==='e_rs1'), tr:Object.values(STATE.trash||{}).filter(x=>x.kind==='expenses'&&x.data.id==='e_rs1').map(x=>x.id)})")
+    sync(pj); sync(pz); pz.evaluate("setTab('sub',{sub:'trash'})"); pz.wait_for_timeout(300); ztxt = pz.inner_text('#v-sub')
+    pz.click('[data-v115undo="%s"]' % (tj['tr'][0] if tj['tr'] else 'x')); pz.wait_for_timeout(300); sync(pz); sync(pj)
+    tb = pj.evaluate("({back:STATE.expenses.some(x=>x.id==='e_rs1'), left:Object.values(STATE.trash||{}).filter(x=>x.data&&x.data.id==='e_rs1').length})")
+    pj.evaluate("setTab('sub',{sub:'datasafety'})"); pj.wait_for_timeout(200); ent = pj.evaluate("!!document.querySelector('#v115Entry')")
+    ck('TR1 回收區：均大刪除一筆記帳 → 放進回收區並同步；姿大在回收區按「復原」→ 兩支手機都回到記帳、回收區清掉；資料安全中心有入口',
+       tj['gone'] and len(tj['tr']) == 1 and 'Test Thali House' in ztxt and tb['back'] and tb['left'] == 0 and ent and not pj._errs and not pz._errs, (tj, tb, ent, pz._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

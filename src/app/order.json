@@ -140,5 +140,6 @@
  "modules/v112_place.js",
  "modules/v113_adjust.js",
  "modules/v114_resto.js",
+ "modules/v115_trash.js",
  "init.js"
 ]
