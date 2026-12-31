@@ -762,6 +762,23 @@ try:
     pj.evaluate("setTab('sub',{sub:'datasafety'})"); pj.wait_for_timeout(200); ent = pj.evaluate("!!document.querySelector('#v115Entry')")
     ck('TR1 回收區：均大刪除一筆記帳 → 放進回收區並同步；姿大在回收區按「復原」→ 兩支手機都回到記帳、回收區清掉；資料安全中心有入口',
        tj['gone'] and len(tj['tr']) == 1 and 'Test Thali House' in ztxt and tb['back'] and tb['left'] == 0 and ent and not pj._errs and not pz._errs, (tj, tb, ent, pz._errs[:2]))
+    # ===== 旅行相簿搜尋、複習卡片（V11.5）=====
+    PNG1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    pj.evaluate("(async(P)=>{ await mediaLoad().catch(()=>{}); const xi=V111.d08.x[0]; const xk='x:d08:'+slotHash(xi[1]); const mk=(id,t,date,site,note)=>({id,title:t,author:'均大',src:'',license:MEDIA_LICENSES[0],date,site,note,data:P,w:1,h:1,created:new Date().toISOString()}); await mediaSave(mk('ga1','晨祭','2027-03-02','exp:'+xk,'')); await mediaSave(mk('ga2','','2027-03-03','resto:'+Object.keys(STATE.restos)[0],'')); await mediaSave(mk('ga3','菩提樹','2027-03-05','pla:mahabodhi','')); })", PNG1)
+    pj.evaluate("v116={q:'',date:'',city:'',type:'all',sel:null,del:null}; setTab('sub',{sub:'album'})"); pj.wait_for_timeout(400)
+    g0 = pj.evaluate("document.querySelectorAll('#v116Grid button').length")
+    pj.fill('#v116Q', 'Thali'); pj.wait_for_timeout(500); g1 = pj.evaluate("document.querySelectorAll('#v116Grid button').length")
+    pj.click('[data-v116clear]'); pj.wait_for_timeout(200); pj.select_option('#v116Date', '2027-03-05'); pj.wait_for_timeout(300); g2 = pj.evaluate("document.querySelectorAll('#v116Grid button').length")
+    pj.click('#v116Grid button >> nth=0'); pj.wait_for_timeout(200); gv = pj.inner_text('#v116View')
+    pj.click('[data-v116del="ga3"]'); pj.wait_for_timeout(150); pj.click('[data-v116del="ga3|yes"]'); pj.wait_for_timeout(400); g3 = pj.evaluate("mediaCache.some(x=>x.id==='ga3')")
+    ck('GA1 旅行相簿：集中顯示景點、今日體驗、餐廳的照片；用文字（餐廳名）、日期篩選；點開看大圖與那天、景點的連結；刪除要再確認一次',
+       g0 >= 3 and g1 == 1 and g2 == 1 and '摩訶菩提寺' in gv and '打開那天行程' in gv and not g3 and not pj._errs, (g0, g1, g2, gv[:80], g3))
+    pj.evaluate("activeDay='d12'; setTab('itin')"); pj.wait_for_timeout(300); pj.click('[data-v117day="d12"]'); pj.wait_for_selector('#v117Card')
+    c1 = pj.evaluate("v117.cur"); pj.click('[data-v117^="flip|"]'); pj.wait_for_timeout(150); ans = pj.inner_text('#v117Card'); pj.click('[data-v117^="ok|"]'); pj.wait_for_timeout(300)
+    sync(pj); sync(pz)
+    cz = pz.evaluate("(()=>{ const k='%s'; return {jun:!!(STATE.cardRev||{})[k+'|jun'], zi:!!(STATE.cardRev||{})[k+'|zi'], deck:v117Deck().length, zrec:v117Rec(k)}; })()" % c1)
+    ck('CD1 複習卡片：行程每天都有問答卡（每日課程測驗＋研究必學重點）；看答案、按「記得了」排入下次複習；均大的進度同步但不算進姿大的進度',
+       cz['deck'] >= 80 and '427' in ans and cz['jun'] and not cz['zi'] and cz['zrec'] is None and not pj._errs and not pz._errs, (cz, ans[:60]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

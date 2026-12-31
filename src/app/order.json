@@ -141,5 +141,7 @@
  "modules/v113_adjust.js",
  "modules/v114_resto.js",
  "modules/v115_trash.js",
+ "modules/v116_gallery.js",
+ "modules/v117_cards.js",
  "init.js"
 ]
