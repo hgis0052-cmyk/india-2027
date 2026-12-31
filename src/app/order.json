@@ -133,5 +133,8 @@
  "modules/v106_split.js",
  "modules/v107_phrase.js",
  "modules/v108_map.js",
+ "modules/v110_itin.js",
+ "modules/v111_data.js",
+ "modules/v111_daily.js",
  "init.js"
 ]

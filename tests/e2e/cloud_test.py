@@ -654,6 +654,43 @@ try:
     ck('MP7 地圖程式或底圖載入不了時：地點清單、順序和導航照常可用並說明原因；地圖程式會存在手機；公開程式沒有座標資料',
        '載入不了' in ox['msg'] and ox['list'] >= 6 and ox['nav'] >= 5 and '/vendor/leaflet-1.9.4/leaflet.js' in sw and '27.175' not in pub and '"taj": [' not in pub and not px._errs and not pj._errs, (ox, px._errs[:2], pj._errs[:2]))
     cx.close()
+    # ===== 每日深度探索（V11.0）：3/2–3/6 新行程、每日 10 區塊、體驗勾選同步、私人書寫 =====
+    it = pj.evaluate(r'''(()=>{ const D=id=>DATA.itinerary.find(d=>d.id===id); const T=(id,re)=>{ const s=D(id).slots.find(x=>re.test(x[1])); return s?[s[0],s[2]]:null; };
+      const r={n:DATA.itinerary.length, d08:[D('d08').slots.length,D('d08').slots[0][0],T('d08',/Kaal Bhairav/),T('d08',/Annapurna/),T('d08',/Manikarnika/)], d10:[D('d10').slots.length,T('d10',/Mangala Gauri/),T('d10',/Vishnupad/)],
+        d12:[D('d12').city,T('d12',/Griddhakuta/),T('d12',/Nalanda Mahavihara/),T('d12',/Maha Shivaratri/)], d13:T('d13',/GAY/), hotels:DATA.hotels.reduce((a,h)=>a+Math.round((new Date(h.out)-new Date(h.in))/864e5),0),
+        v80:V80_TEMPLES.filter(t=>t.id==='mangalagauri'||t.id==='vishnupad').every(t=>t.day==='d10'), ss:SACRED_SITES.find(s=>s.id==='t07').date, c12:DAILY_COURSE.d12.theme, c10:DAILY_COURSE.d10.theme, buf:!!DAILY_COURSE.d10_buffer,
+        prac:DAILY_PRACTICE[11].title, fix:!JSON.stringify(SCRIPTURES).includes('Day 12 伽耶')};
+      setItinVersion('original'); r.orig=D('d12').city; setItinVersion('optimized'); return r; })()''')
+    ck('DY1 3/2–3/6 依 12/31 時間表：3/2 清晨阿西河壇、拜拉瓦上午、新增豐饒女神；3/4 途經伽耶女神廟（核心）；3/6 王舍城・那爛陀、濕婆大夜節選配；3/7 航班不變；22 天 21 晚；學習資料的日期對照一起更新，原始版也更新',
+       it['n'] == 22 and it['hotels'] == 21 and it['d08'][0] == 12 and it['d08'][1] == '05:15' and it['d08'][2] == ['09:15–10:15', '*'] and it['d08'][3] and it['d08'][4][0] == '15:00–16:00'
+       and it['d10'][0] == 8 and it['d10'][1] == ['15:00–16:30', '*'] and it['d10'][2][1] == '~' and '王舍城' in it['d12'][0] and it['d12'][1] == ['08:00–10:30', '*'] and it['d12'][2][1] == '*' and it['d12'][3][1] == '~'
+       and it['d13'] and it['d13'][0] == '11:30–13:20' and it['v80'] and it['ss'] == '2027-03-04' and '那爛陀' in it['c12'] and '伽耶' in it['c10'] and it['buf'] and it['prac'] != '女神與濕婆的一天' and it['fix'] and '王舍城' in it['orig'], it)
+    lay = pj.evaluate(r'''(()=>{ const out=[]; const ids=['.v81x-hero','#v111Sum','#v111Imp','#v108Card','.v81x-tl','#v111Exp','#v111Rs','#v111Soul','#v111Flow','#v111Spend','#v111Album','.v81x-info'];
+      DATA.itinerary.forEach(d=>{ activeDay=d.id; setTab('itin'); const pos=ids.map(s=>{ const e=document.querySelector('#v-itin '+s); return e?e.getBoundingClientRect().top+scrollY:-1; });
+        const ok=pos.every(p=>p>=0)&&pos.every((p,i)=>i===0||p>pos[i-1]); const x=V111[d.id]; const tiers=x?new Set(x.x.map(e=>e[0])):new Set();
+        out.push({d:d.id, ok, nx:document.querySelectorAll('#v111Exp .v111-x').length, imp:document.querySelectorAll('#v111Imp > ul > li').length, q:x?x.sl.q.length:0, must:x?x.rs.must.length:0, w:document.documentElement.scrollWidth, goa:d.date>='2027-03-08'&&d.date<='2027-03-15', m:tiers.has('必')}); });
+      return out; })()''')
+    badl = [x for x in lay if not (x['ok'] and 5 <= x['nx'] <= 10 and x['imp'] >= 1 and x['q'] >= 3 and x['must'] >= 3 and x['w'] <= 390 and (x['goa'] or x['m']))]
+    ck('DY2 22 天逐日：頁面依 1–10 順序（首圖、概要、重要提醒、地圖與時間軸、必做體驗、研究、靈魂探索、流日、花費、照片日誌），每天 5–10 項體驗、研究與 3 個以上提問；手機寬度不超出；果阿以外每天都有必做',
+       len(lay) == 22 and not badl, badl[:3])
+    pj.evaluate("activeDay='d12'; setTab('itin')"); pj.wait_for_timeout(300)
+    xk = pj.evaluate("document.querySelector('[data-v111x]').dataset.v111x")
+    pj.check('[data-v111x="%s"]' % xk); pj.wait_for_timeout(200)
+    pj.click('[data-v111fav="%s"]' % xk); pj.click('[data-v111xn="%s"]' % xk); pj.fill('[data-v111note="%s"]' % xk, '靈鷲山心得測試'); pj.wait_for_timeout(200)
+    pj.click('[data-v111dep="d12|10"]'); pj.wait_for_timeout(200); rs10 = pj.inner_text('#v111Rs')
+    pj.click('#v111Soul details > summary'); pj.fill('#v111Soul textarea[data-jw="jun"][data-jk="free"]', '均大私人書寫測試'); pj.fill('#v111Soul textarea[data-jw="shared"][data-jk="dialogue"]', '共同對話測試'); pj.wait_for_timeout(1200)
+    zcan = pj.evaluate("!!document.querySelector('#v111Soul textarea[data-jw=\"zi\"]')")
+    sync(pj); sync(pz); pz.evaluate("activeDay='d12'; setTab('itin')"); pz.wait_for_timeout(300)
+    zs = pz.evaluate("(()=>({done:!!STATE.done['%s'], fav:!!(STATE.fav||{})['%s'], note:(STATE.xNote||{})['%s']||'', jun:((jStore().jun||{})['2027-03-06']||{}).free||'', dia:((jStore().shared||{})['2027-03-06']||{}).dialogue||'', box:(document.querySelector('[data-v111x=\"%s\"]')||{}).checked}))()" % (xk, xk, xk, xk))
+    ck('DY3 體驗勾選、心得兩台同步；收藏各自保存；研究可切換 10 分鐘版（含問導遊）；均大的自由書寫只在均大的空間，共同對話兩人都看得到',
+       zs['done'] and zs['box'] and not zs['fav'] and zs['note'] == '靈鷲山心得測試' and zs['jun'] == '' and zs['dia'] == '共同對話測試' and not zcan and '問導遊' in rs10 and pj.evaluate("!!STATE.fav['%s']" % xk), (zs, zcan, rs10[:60]))
+    mv = pj.evaluate(r'''(()=>{ const o=(v110OldIds.d08||[]).find(x=>/Kaal Bhairav/.test(x.text)&&!/09:15/.test(x.text)); if(!o) return {o:null};
+      const d=DATA.itinerary.find(x=>x.id==='d08'); const i=d.slots.findIndex(s=>/Kaal Bhairav/.test(s[1])); const nk=slotKey(d,i); if(o.id===nk) return {same:true};
+      STATE.done[o.id]=true; delete STATE.done[nk]; const n=v110MoveChecks(); return {n, moved:!!STATE.done[nk], kept:!!STATE.done[o.id]}; })()''')
+    pub11 = pj.evaluate("fetch('/app-public.txt',{cache:'no-store'}).then(r=>r.text())")
+    priv11 = pj.evaluate("[(FLIGHTS_V72.find(f=>f.dep.code==='GAY')||{}).no, ...DATA.hotels.filter(h=>/Bodh|Varanasi|瓦拉納西|菩提伽耶/.test(h.city+h.en)).map(h=>String(h.en||'')).filter(x=>x.length>=8)]")
+    ck('DY4 舊時段的勾選依地點搬到新時段（舊紀錄保留）；新地點座標與私人飯店名稱不在公開程式；沒有程式錯誤',
+       (mv.get('same') or (mv.get('moved') and mv.get('kept'))) and '25.00167' not in pub11 and len(priv11) >= 2 and all(x and x not in pub11 for x in priv11) and not pj._errs and not pz._errs, (mv, len(priv11), pj._errs[:2], pz._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
