@@ -691,6 +691,24 @@ try:
     priv11 = pj.evaluate("[(FLIGHTS_V72.find(f=>f.dep.code==='GAY')||{}).no, ...DATA.hotels.filter(h=>/Bodh|Varanasi|瓦拉納西|菩提伽耶/.test(h.city+h.en)).map(h=>String(h.en||'')).filter(x=>x.length>=8)]")
     ck('DY4 舊時段的勾選依地點搬到新時段（舊紀錄保留）；新地點座標與私人飯店名稱不在公開程式；沒有程式錯誤',
        (mv.get('same') or (mv.get('moved') and mv.get('kept'))) and '25.00167' not in pub11 and len(priv11) >= 2 and all(x and x not in pub11 for x in priv11) and not pj._errs and not pz._errs, (mv, len(priv11), pj._errs[:2], pz._errs[:2]))
+    # ===== 景點深度頁（V11.1） =====
+    pl = pj.evaluate(r'''(()=>{ const out=[]; DATA.itinerary.slice(0,13).forEach(d=>d.slots.forEach((s,i)=>{ const c=v112Ctx(d.id,i); if(!c) return; v112Cur={d:d.id,i}; const h=v112Page();
+        const need=['重要程度','建議停留','Google Maps 導航','已造訪','收藏','拍照','必做體驗','歷史背景','可以問導遊','相關學習','我的紀錄'];
+        out.push({d:d.id,id:c.id,ok:need.every(x=>h.includes(x)), pic:/<img/.test(h)||/原創示意插畫（不是實景照片）/.test(h), myth:!/神話傳說/.test(h)||/宗教傳說，不是史實/.test(h)}); })); return out; })()''')
+    badp = [x for x in pl if not (x['ok'] and x['pic'] and x['myth'])]
+    ck('PL1 2/23–3/7 行程裡每個景點都有深度頁：名稱、照片或標明「不是實景照片」的原創插畫、重要程度、建議停留、歷史、必做、問導遊、導航、相關學習、我的紀錄；神話標示為宗教傳說',
+       len(set(x['id'] for x in pl)) >= 55 and not badp, (len(pl), badp[:3]))
+    pj.evaluate("activeDay='d10'; setTab('itin')"); pj.wait_for_timeout(300)
+    mg = pj.evaluate("(()=>{ const d=DATA.itinerary.find(x=>x.id==='d10'); return d.slots.findIndex(s=>/Mangala Gauri/.test(s[1])); })()")
+    pj.click('.v81x-tl [data-v112pl="d10|%d"]' % mg); pj.wait_for_selector('.v112-hd'); pg1 = pj.inner_text('.v112')
+    pj.click('[data-v112done]'); pj.click('[data-v112fav]'); pj.fill('[data-v112note]', '女神廟筆記測試'); pj.wait_for_timeout(300)
+    mk = pj.evaluate("slotKey(DATA.itinerary.find(x=>x.id==='d10'),%d)" % mg)
+    sync(pj); sync(pz)
+    z2 = pz.evaluate("({done:!!STATE.done['%s'], fav:!!(STATE.fav||{})['pl:mangala-gauri'], note:(STATE.plNote||{})['mangala-gauri']||''})" % mk)
+    pj.evaluate("siteDetailHtml=typeof siteDetail==='function'?siteDetail('t07'):''"); back = pj.evaluate("siteDetailHtml.includes('在這趟行程中') && siteDetailHtml.includes('data-v112pl=\"d10|%d\"')" % mg)
+    ck('PL2 從 3/4 時間軸打開 Mangala Gauri 深度頁；「已造訪」就是時間軸那一格的勾選並同步；收藏各自保存；筆記兩人共用；神聖場域導覽頁能連回這個景點',
+       'Mangala Gauri' in pg1 and z2['done'] and not z2['fav'] and z2['note'] == '女神廟筆記測試' and back and not pj._errs and not pz._errs, (z2, back, pj._errs[:2]))
+    pj.click('[data-v112done]'); pj.wait_for_timeout(200); sync(pj); sync(pz)
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])

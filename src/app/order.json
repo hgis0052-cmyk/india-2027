@@ -136,5 +136,7 @@
  "modules/v110_itin.js",
  "modules/v111_data.js",
  "modules/v111_daily.js",
+ "modules/v112_data.js",
+ "modules/v112_place.js",
  "init.js"
 ]
