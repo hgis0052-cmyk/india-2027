@@ -62,6 +62,7 @@ const V110_ITIN = {
     changes: ["依 12/31 最新時間表：博物館移到上午", "新增午後靜心與導遊交流", "傳統金屬工藝市場不再排入"]
   },
   d10: {
+    city: "瓦拉納西 → 伽耶 Gaya → 菩提伽耶 Bodh Gaya",
     theme: "女神信仰與祖先祭祀",
     transport: "跨城私人空調專車｜伽耶半天中文導遊（選配）",
     places: ["vishnupad", "phalgu", "mangala-gauri"],

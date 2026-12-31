@@ -53,6 +53,9 @@ function v112Ctx(dId, i) {
   const d = DATA.itinerary.find(x => x.id === dId); if (!d || !d.slots[i]) return null;
   const s = d.slots[i], text = s[1], key = slotKey(d, i), k = v81xPlace(d, text), sp = typeof v101SpotAt === "function" ? v101SpotAt(text) : null;
   const spot = !k && sp && sp.s ? sp.s : null; if (!k && !spot) return null;
+  /* 地名只出現在括號說明裡（例如「不強制安排摩訶菩提寺」）就不算這個景點 */
+  if (k && !s[2]) { const nm = v81xSplit(text).name, a0 = DATA.attractions[k]; const hasName = n => n && n.length >= 2 && (nm.indexOf(n) > -1 || nm.toLowerCase().indexOf(String(n).toLowerCase()) > -1);
+    if (!hasName(a0.zh) && !hasName(a0.en) && !(V112_ALIAS[k] || []).some(hasName) && !/[A-Za-z]{4,}/.test(nm)) return null; }
   const c = u85Ctx(d, key, text, k), id = k || "s:" + spot.id;
   return Object.assign(c, { id, spot, slot: s, i, X: (typeof V112_PL !== "undefined" && V112_PL[id]) || {}, C: (typeof DAILY_COURSE !== "undefined" && DAILY_COURSE[d.id]) || null });
 }

@@ -138,5 +138,6 @@
  "modules/v111_daily.js",
  "modules/v112_data.js",
  "modules/v112_place.js",
+ "modules/v113_adjust.js",
  "init.js"
 ]

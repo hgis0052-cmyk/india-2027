@@ -709,6 +709,28 @@ try:
     ck('PL2 從 3/4 時間軸打開 Mangala Gauri 深度頁；「已造訪」就是時間軸那一格的勾選並同步；收藏各自保存；筆記兩人共用；神聖場域導覽頁能連回這個景點',
        'Mangala Gauri' in pg1 and z2['done'] and not z2['fav'] and z2['note'] == '女神廟筆記測試' and back and not pj._errs and not pz._errs, (z2, back, pj._errs[:2]))
     pj.click('[data-v112done]'); pj.wait_for_timeout(200); sync(pj); sync(pz)
+    # ===== 行程調整工具（V11.2）=====
+    base_cf = pj.evaluate("DATA.itinerary.filter(d=>v113Conflicts(d).list.length).map(d=>d.id)")
+    cf = pj.evaluate(r'''(()=>{ STATE.custom=STATE.custom||{}; const keep=JSON.stringify(STATE.custom.d06||[]); STATE.custom.d06=(STATE.custom.d06||[]).concat([{t:'09:00–10:00',text:'測試：多看一次泰姬瑪哈陵'}]);
+      const d=DATA.itinerary.find(x=>x.id==='d06'); const r1=v113Conflicts(d).list; activeDay='d06'; setTab('itin'); const ui=(document.querySelector('#v111Imp .v113-cf')||{}).textContent||''; const pill=!!document.querySelector('.v81x-tl .v81x-pill.pend');
+      const fri={...d, date:'2027-03-05'}; const r2=v113Conflicts(fri).list; STATE.custom.d06=JSON.parse(keep); setTab('itin'); return {r1, ui, pill, r2, after:v113Conflicts(d).list.length}; })()''')
+    ck('AJ1 時間衝突提醒：原本 22 天沒有衝突；加一個和既有活動重疊的自訂時段，重要提醒與時間軸都會標出；泰姬瑪哈陵排在週五會提醒休館（待當地確認）；移除後提醒消失',
+       base_cf == [] and any('時間重疊' in x and '自訂時段' in x for x in cf['r1']) and '時間重疊' in cf['ui'] and cf['pill'] and any('週五休館' in x for x in cf['r2']) and cf['after'] == 0, cf)
+    pj.evaluate("activeDay='d08'; setTab('itin')"); pj.wait_for_timeout(300)
+    lk = pj.evaluate("(()=>{ const d=DATA.itinerary.find(x=>x.id==='d08'); const i=d.slots.findIndex(s=>/Annapurna/.test(s[1])); return {i, k:slotKey(d,i)}; })()")
+    pj.click('[data-v113lock="%s"]' % lk['k']); pj.wait_for_timeout(300)
+    lockui = pj.evaluate("(()=>{ const li=document.querySelector('[id=\"v81x-%s\"]'); return {pill:li.textContent.includes('已鎖定'), btn:li.querySelector('[data-v113lock]').getAttribute('aria-pressed')}; })()" % lk['k'])
+    sync(pj); sync(pz)
+    rows = pz.evaluate("(()=>{ const d=DATA.itinerary.find(x=>x.id==='d08'); const pv=p0Rows(d,60,{},null); const a=pv.rows.find(r=>r.i===%d), b=pv.rows.find(r=>r.i===%d); return {zl:!!(STATE.slotLock||{})['%s'], aLocked:a.locked, aMoved:!!a.moved, bMoved:!!b.moved}; })()" % (lk['i'], lk['i'] + 1, lk['k']))
+    ck('AJ2 活動鎖定：3/2 豐饒女神廟鎖定時間後，時間軸顯示「已鎖定」，另一支手機同步；延誤 60 分鐘預覽時它不移動，後面的活動照常往後',
+       lockui['pill'] and lockui['btn'] == 'true' and rows['zl'] and rows['aLocked'] and not rows['aMoved'] and rows['bMoved'], (lockui, rows))
+    pj.click('[data-v113lock="%s"]' % lk['k']); pj.wait_for_timeout(200)
+    pj.click('[data-v113share="d08"]'); pj.wait_for_selector('#v113Txt'); sh = pj.inner_text('#v113Txt')
+    t13 = pj.evaluate("v113ShareText(DATA.itinerary.find(d=>d.id==='d13'))")
+    pj.evaluate("setTab('sub',{sub:'itincmp'})"); pj.wait_for_timeout(300); cmp_ = pj.inner_text('#v-sub') if pj.query_selector('#v-sub') else pj.inner_text('body')
+    ck('AJ3 中英文行程：3/2 有英文景點名稱（Assi Ghat、Kashi Vishwanath）與中文、必做標記；3/7 航班時間正確；原始版／調整版比較頁列出不同的日期並可切換',
+       'Day 08' in sh and 'Assi Ghat' in sh and 'Kashi Vishwanath' in sh and '阿西河壇' in sh and '★ Must' in sh and 'Varanasi' in sh and '@@' not in sh
+       and '11:30–13:20' in t13 and 'Flight:' in t13 and '原始版與調整版比較' in cmp_ and '有 ' in cmp_ and '使用原始版' in cmp_ and not pj._errs, (sh[:200], cmp_[:120], pj._errs[:2]))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
