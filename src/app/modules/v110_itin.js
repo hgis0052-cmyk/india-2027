@@ -299,9 +299,27 @@ function v110Soul() {
     whole: "第四階段的收束：從覺悟（Day 11）到傳承（Day 12）。濕婆大夜節與 Day 08 的濕婆金廟相呼應。" });
 }
 /* ---- 學習內容裡提到「3/6 伽耶」「Day 12 伽耶」的地方，改成 3/4、Day 10 ---- */
+/* 用函式回傳，避免在上方初始化時還沒宣告（const 暫時性死區） */
+function v110Fix2() { return [
+  ["Day 12 在伽耶的 Mangala Gauri 薩蒂女神廟，以及當晚可能的濕婆大夜節，正好把薩蒂、帕爾瓦蒂與濕婆的故事放在同一天。可以在那天互相問一個問題", "Day 10 在伽耶的 Mangala Gauri 薩蒂女神廟，和 Day 12 晚上的濕婆大夜節（選配），把薩蒂、帕爾瓦蒂與濕婆的故事串在同一段旅程裡。可以在這兩天互相問一個問題"],
+  ["Day 12 伽耶：濕婆與夏克提", "Day 10 伽耶：女神信仰；Day 12 晚間：濕婆大夜節"],
+  ["與 Day 12 的「靜止與創造」相呼應。", "與 Day 10 伽耶的女神信仰、Day 12 晚上的濕婆大夜節相呼應。"],
+  ["Day 12 伽耶：靜止與創造的力量", "Day 10 伽耶：女神與祖先；Day 12 晚間：濕婆大夜節"],
+  ["Day 12 在菩提伽耶會經過日本寺、泰國寺、不丹寺與藏傳的德噶寺院。", "Day 11 在菩提伽耶會參訪藏傳的德噶寺院（若關閉，改 80 英尺大佛或日本佛寺擇一），其他各國佛寺是彈性參訪。"],
+  ["Day 12 伽耶：濕婆大夜節（日期待核實）", "Day 12 晚間：濕婆大夜節（2027/3/6，選配）"],
+  ["Day 12 伽耶：濕婆大夜節（日期與儀式待核實）", "Day 12 晚間：濕婆大夜節（2027/3/6，選配；儀式待當地確認）"],
+  ["Day 12 各國佛寺、德噶寺院", "Day 11 德噶寺院、各國佛寺（彈性）"],
+  ["濕婆大夜節 2027 年約在 3/6 前後（日期與儀式時段待出發前核實），當天你們在伽耶。", "濕婆大夜節 2027 年是 3/6（Drik Panchang 以新德里計算）；這天白天在王舍城與那爛陀，晚上回到菩提伽耶，夜間儀式是選配。"],
+  ["3/6 菩提伽耶的 80 英尺大佛與德噶寺：日本大乘與藏傳佛教的寺院", "3/5 菩提伽耶的德噶寺（若關閉，改 80 英尺大佛或日本佛寺）：藏傳與日本大乘佛教的寺院"],
+  ["3/5–3/6 菩提伽耶的藏傳寺院（德噶寺等）", "3/5 菩提伽耶的藏傳寺院（德噶寺等）"],
+  ["3/6 不在祖先雙週，但平日也常有家屬前來。", "3/4 不在祖先雙週，但平日也常有家屬前來。"]
+]; }
 function v110Fix(s) {
-  if (typeof s !== "string" || !/伽耶|吉祥高麗|毗濕奴足印/.test(s)) return s;
-  return s.replace(/3\/6( ?)(伽耶|吉祥高麗女神廟|毗濕奴足印|在伽耶)/g, "3/4$1$2").replace(/Day 12 伽耶/g, "Day 10 伽耶").replace(/伽耶（3\/6）/g, "伽耶（3/4）").replace(/3\/4 伽耶：上午/g, "3/4 伽耶：下午");
+  if (typeof s !== "string" || !/伽耶|吉祥高麗|毗濕奴足印|Day 12|3\/6/.test(s)) return s;
+  v110Fix2().forEach(([a, b]) => { if (s.indexOf(a) > -1) s = s.split(a).join(b); });
+  return s.replace(/3\/6( ?)(伽耶|吉祥高麗女神廟|毗濕奴足印|在伽耶)/g, "3/4$1$2").replace(/Day 12( ?)(的)?(伽耶|在伽耶|薩蒂女神廟|的薩蒂女神)/g, "Day 10$1$2$3")
+    .replace(/Mangala Gauri（Day 12）/g, "Mangala Gauri（Day 10）").replace(/在 Day 12 看見平日的供養/g, "在 Day 10 看見平日的供養").replace(/Day 12 在伽耶/g, "Day 10 在伽耶")
+    .replace(/Day 12 菩提伽耶：(日本佛寺與各國佛寺|各國佛寺)/g, "Day 11 菩提伽耶：$1（彈性）").replace(/伽耶（3\/6）/g, "伽耶（3/4）").replace(/3\/4 伽耶：上午/g, "3/4 伽耶：下午");
 }
 function v110Walk(o, depth, seen) {
   if (!o || typeof o !== "object" || depth > 8 || seen.has(o) || o instanceof RegExp) return; seen.add(o);
@@ -315,7 +333,11 @@ function v110FixText() {
    typeof V85_PLANTS !== "undefined" ? V85_PLANTS : null, typeof V85_IMPS !== "undefined" ? V85_IMPS : null, typeof TL_FULL !== "undefined" ? TL_FULL : null,
    typeof TL_FULL_KN !== "undefined" ? TL_FULL_KN : null, typeof HOTSPOTS !== "undefined" ? HOTSPOTS : null, typeof KN_LINKS !== "undefined" ? KN_LINKS : null,
    typeof KDB_EDGES !== "undefined" ? KDB_EDGES : null, typeof V80_TEMPLES !== "undefined" ? V80_TEMPLES : null, typeof TEMPLE_GUIDES !== "undefined" ? TEMPLE_GUIDES : null,
-   typeof DAILY_COURSE !== "undefined" ? DAILY_COURSE : null, typeof SACRED_SITES !== "undefined" ? SACRED_SITES : null]
+   typeof DAILY_COURSE !== "undefined" ? DAILY_COURSE : null, typeof SACRED_SITES !== "undefined" ? SACRED_SITES : null,
+   typeof SOUL_SYSTEMS !== "undefined" ? SOUL_SYSTEMS : null, typeof SOUL_JOURNEY !== "undefined" ? SOUL_JOURNEY : null, typeof SOUL_EXT !== "undefined" ? SOUL_EXT : null,
+   typeof DAILY_COURSE_B4 !== "undefined" ? DAILY_COURSE_B4 : null, typeof DEITY_FACETS !== "undefined" ? DEITY_FACETS : null, typeof V74B2_OWN !== "undefined" ? V74B2_OWN : null,
+   typeof BUDDHA_SITES !== "undefined" ? BUDDHA_SITES : null, typeof BUDDHA_TRADITIONS !== "undefined" ? BUDDHA_TRADITIONS : null, typeof V80_SLIDES !== "undefined" ? V80_SLIDES : null,
+   typeof V85_MAP !== "undefined" ? V85_MAP : null, typeof V97_CHECKS !== "undefined" ? V97_CHECKS : null]
    .forEach(o => { try { v110Walk(o, 0, seen); } catch (e) {} });
 }
 /* 雲端資料載入後執行（和 V10.0 航班一樣掛在聯絡人整理之後） */

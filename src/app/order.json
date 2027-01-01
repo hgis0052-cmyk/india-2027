@@ -143,5 +143,6 @@
  "modules/v115_trash.js",
  "modules/v116_gallery.js",
  "modules/v117_cards.js",
+ "modules/v118_soul.js",
  "init.js"
 ]

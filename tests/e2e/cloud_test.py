@@ -259,8 +259,8 @@ try:
     for _k in ('SOUL_BOOK2.101', 'SOUL_BOOK3.102', 'SOUL_BOOK4.103', 'SOUL_BOOK5.104'):
         sql("insert into records (space_id,collection,record_key,data,updated_by) values ($1,'content:code',$4,$2::jsonb,$3)", sh_id, json.dumps({'t': open(os.path.join(PRIV, 'statements', _k + '.js'), encoding='utf-8').read()}), jun_id, _k)
     pj.reload(); loaded(pj); pj.wait_for_timeout(800)
-    ck('B2 新章放進資料庫後重新開啟：均大 36、姿大 36、共同 18 章，共 90 章', pj.evaluate("[v81BChapters('jun').length, v81BChapters('zi').length, v81BChapters('syn').length]") == [36, 36, 18])
-    ck('B3 新章每章都有星盤依據與生命實踐', pj.evaluate("v81BChapters('zi').slice(11).concat(v81BChapters('syn').slice(6)).every(c=>c.basis.length>=2 && /晨間/.test(c.paras.join('')) && /晚間/.test(c.paras.join('')))"))
+    ck('B2 新章放進資料庫後重新開啟：均大 36、姿大 36、共同 19 章（V11.6 多了「兩個人一起旅行」），共 91 章', pj.evaluate("[v81BChapters('jun').length, v81BChapters('zi').length, v81BChapters('syn').length]") == [36, 36, 19])
+    ck('B3 新章每章都有星盤依據與生命實踐', pj.evaluate("v81BChapters('zi').slice(11).concat(v81BChapters('syn').filter(c=>/^s\\d+$/.test(c.id))).every(c=>c.basis.length>=2 && /晨間/.test(c.paras.join('')) && /晚間/.test(c.paras.join('')))"))
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(400)
     QL = "[...document.querySelectorAll('#v-home .v98-t b')].map(b=>b.textContent.trim())"
     phases = {}
@@ -779,6 +779,14 @@ try:
     cz = pz.evaluate("(()=>{ const k='%s'; return {jun:!!(STATE.cardRev||{})[k+'|jun'], zi:!!(STATE.cardRev||{})[k+'|zi'], deck:v117Deck().length, zrec:v117Rec(k)}; })()" % c1)
     ck('CD1 複習卡片：行程每天都有問答卡（每日課程測驗＋研究必學重點）；看答案、按「記得了」排入下次複習；均大的進度同步但不算進姿大的進度',
        cz['deck'] >= 80 and '427' in ans and cz['jun'] and not cz['zi'] and cz['zrec'] is None and not pj._errs and not pz._errs, (cz, ans[:60]))
+    # ===== 靈魂覺醒之書第四批、學習內容的日期對照（V11.6）=====
+    sb = pj.evaluate(r'''(()=>{ const n=SOUL_SYSTEMS.reduce((a,s)=>a+s.articles.length,0); const min=Math.min(...SOUL_SYSTEMS.map(s=>s.articles.length));
+      const d=SOUL_SYSTEMS.flatMap(s=>s.articles.filter(a=>/d$/.test(a.id))).map(a=>({id:a.id,w:a.sections.reduce((b,y)=>b+cjkCount(y.p),0)}));
+      const J=JSON.stringify([SOUL_SYSTEMS,SOUL_JOURNEY,DEITY_PAGES,MYTHS,TL_FULL,SCRIPTURES]);
+      soulSys='s04'; soulArt='s04d'; flowTab='soul'; setTab('sub',{sub:'flow'}); const page=document.body.innerText;
+      return {n,min,d,stale:/Day 12 ?(的)?(伽耶|薩蒂)|3\/6 ?伽耶|Day 12 在伽耶/.test(J), shiv:J.includes('2027 年是 3 月 6 日'), page:page.includes('濕婆大夜節：守夜、斷食與林伽')}; })()''')
+    ck('SB1 靈魂覺醒之書新增 12 篇（每個系統 4 篇、共 48 篇，每篇 600 字以上、9 個段落）；學習內容裡「3/6 伽耶」「Day 12 伽耶」等舊日期都已改成新行程；新文章能在頁面打開',
+       sb['n'] >= 48 and sb['min'] >= 4 and len(sb['d']) == 12 and all(x['w'] >= 600 for x in sb['d']) and not sb['stale'] and sb['shiv'] and sb['page'] and not pj._errs, sb)
     pj.click('nav button[data-go="home"]'); pj.wait_for_timeout(300)
     for p_, nm in ((pj, '均大'), (pz, '姿大'), (p2, '第二台')):
         ck('U3 %s：沒有程式錯誤' % nm, not p_._errs, p_._errs[:3])
